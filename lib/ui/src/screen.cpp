@@ -16,7 +16,47 @@ using air::Mood;
 using air::Topic;
 namespace lim = air::limits;
 
+#if defined(BOARD_XIAO_EE05)
+constexpr int kMargin = 28;
+constexpr int kTopY = 34;
+constexpr int kBottomTop = 402;
+constexpr int kHeadY = 88;
+constexpr int kHeadStep = 44;
+constexpr int kSubStep = 34;
+constexpr int kWrapStep = 24;
+constexpr int kHeroBase = 274;
+constexpr int kHeroEmptyBase = 224;
+constexpr int kHeroUnitOff = 32;
+constexpr int kHeroNoteOff = 54;
+constexpr int kChartX = 300;
+constexpr int kChartMinY = 198;
+constexpr int kChartW = kWidth - kMargin - kChartX;  // 472
+constexpr int kChartH = 132;
+constexpr int kTrendY0 = 82;
+constexpr int kTrendY1 = 206;
+constexpr int kTrendY2 = 330;
+constexpr int kTrendH = 66;
+#else
 constexpr int kMargin = 40;
+constexpr int kTopY = 38;
+constexpr int kBottomTop = 454;
+constexpr int kHeadY = 100;
+constexpr int kHeadStep = 48;
+constexpr int kSubStep = 40;
+constexpr int kWrapStep = 27;
+constexpr int kHeroBase = 312;
+constexpr int kHeroEmptyBase = 250;
+constexpr int kHeroUnitOff = 36;
+constexpr int kHeroNoteOff = 60;
+constexpr int kChartX = 360;
+constexpr int kChartMinY = 226;
+constexpr int kChartW = 560;
+constexpr int kChartH = 150;
+constexpr int kTrendY0 = 92;
+constexpr int kTrendY1 = 232;
+constexpr int kTrendY2 = 372;
+constexpr int kTrendH = 76;
+#endif
 constexpr int kRight = kWidth - kMargin;
 
 // The panel shows 16 greys: 0 is black, 15 is white
@@ -235,7 +275,7 @@ void top_line(M5Canvas &c, const ScreenData &d) {
     date.erase(std::unique(date.begin(), date.end(), [](char a, char b) { return a == ' ' && b == ' '; }), date.end());
     left = date + " · " + clock_text(d, d.local_time);
   }
-  text(c, sans_caps, upper(left), kMargin, 38, 6);
+  text(c, sans_caps, upper(left), kMargin, kTopY, 6);
   std::string right;
   if (!d.wifi_ok) {
     right = "No Wi-Fi";
@@ -244,7 +284,7 @@ void top_line(M5Canvas &c, const ScreenData &d) {
   } else {
     right = "Outside --";
   }
-  text(c, sans_caps, upper(right), kRight, 38, 6, textdatum_t::baseline_right);
+  text(c, sans_caps, upper(right), kRight, kTopY, 6, textdatum_t::baseline_right);
 }
 
 // ---- Bottom row: every other reading ---------------------------------------------
@@ -262,7 +302,7 @@ void bottom_row(M5Canvas &c, const ScreenData &d, Metric featured) {
   if (items.size() < 8 && d.indoor_aqi >= 0) items.push_back({"AQI", std::to_string(d.indoor_aqi), "", false});
   if (items.size() > 8) items.resize(8);
 
-  const int top = 454;
+  const int top = kBottomTop;
   c.fillRect(kMargin, top, kRight - kMargin, 2, grey(11));
   std::vector<int> widths;
   int total = 0;
@@ -293,28 +333,28 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   const int max_w = kRight - kMargin;
   const bool two_lines = (a.topic != Topic::None || a.mood == Mood::NoSensor) &&
                          width(c, serif_head, a.detail) <= max_w;
-  int y = 100;
+  int y = kHeadY;
   text(c, serif_head, a.headline, kMargin, y, 0);
   std::string sub = a.outdoor;
   if (two_lines) {
-    y += 48;
+    y += kHeadStep;
     text(c, serif_head, a.detail, kMargin, y, 0);
   } else {
     sub = a.detail + (a.outdoor.empty() ? "" : " " + a.outdoor);
   }
-  y += 40;
+  y += kSubStep;
   for (const auto &line : wrap(c, sans_body, sub, max_w)) {
     text(c, sans_body, line, kMargin, y, 5);
-    y += 27;
+    y += kWrapStep;
   }
 
   // The featured reading and its day
   const Hero h = hero(d);
-  const int base = h.number.empty() ? 250 : 312;  // no number yet: lift the words beside the chart
+  const int base = h.number.empty() ? kHeroEmptyBase : kHeroBase;  // no number yet: lift the words beside the chart
   text(c, serif_hero, h.number, kMargin - 4, base, 0);
-  text(c, sans_strong, h.unit, kMargin, base + 36, 0);
-  text(c, sans_note, h.note, kMargin, base + 60, 5);
-  chart(c, d, 360, std::max(y + 18, 226), 560, 150, h.chart, h.lo, h.hi, h.limit, h.limit_label, true);
+  text(c, sans_strong, h.unit, kMargin, base + kHeroUnitOff, 0);
+  text(c, sans_note, h.note, kMargin, base + kHeroNoteOff, 5);
+  chart(c, d, kChartX, std::max(y + 14, kChartMinY), kChartW, kChartH, h.chart, h.lo, h.hi, h.limit, h.limit_label, true);
 
   bottom_row(c, d, h.number.empty() ? Metric::Count : h.chart);
 }
@@ -337,18 +377,18 @@ void trend_block(M5Canvas &c, const ScreenData &d, int y, const char *title, con
     text(c, sans_small, "now " + v(now) + " · low " + v(mn) + " · high " + v(mx) + " " + unit, kRight, y, 5,
          textdatum_t::baseline_right);
   }
-  chart(c, d, kMargin, y + 30, kRight - kMargin, 76, m, lo, hi, limit, limit_label, labels);
+  chart(c, d, kMargin, y + 30, kRight - kMargin, kTrendH, m, lo, hi, limit, limit_label, labels);
 }
 
 void draw_trends(M5Canvas &c, const ScreenData &d) {
   top_line(c, d);
-  trend_block(c, d, 92, "CO₂", "ppm", Metric::CO2, 400, 1400, lim::kCo2Act, "1,000 ppm", "%.0f", false);
-  trend_block(c, d, 232, "Fine particles", "µg/m³ PM2.5", Metric::PM25, 0, 30, lim::kPm25Act, "15 µg/m³", "%.1f",
+  trend_block(c, d, kTrendY0, "CO₂", "ppm", Metric::CO2, 400, 1400, lim::kCo2Act, "1,000 ppm", "%.0f", false);
+  trend_block(c, d, kTrendY1, "Fine particles", "µg/m³ PM2.5", Metric::PM25, 0, 30, lim::kPm25Act, "15 µg/m³", "%.1f",
               false);
   if (d.hcho_fitted) {
-    trend_block(c, d, 372, "Formaldehyde", "ppb", Metric::HCHO, 0, 100, lim::kHchoAct, "80 ppb", "%.0f", true);
+    trend_block(c, d, kTrendY2, "Formaldehyde", "ppb", Metric::HCHO, 0, 100, lim::kHchoAct, "80 ppb", "%.0f", true);
   } else {
-    trend_block(c, d, 372, "VOC index", "", Metric::VOC, 0, 300, lim::kVocAct, "250", "%.0f", true);
+    trend_block(c, d, kTrendY2, "VOC index", "", Metric::VOC, 0, 300, lim::kVocAct, "250", "%.0f", true);
   }
 }
 

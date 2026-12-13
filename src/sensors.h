@@ -1,14 +1,19 @@
 #pragma once
 // The SEN66 (particles, CO2, VOC, NOx, temperature, humidity) and the optional SFA40
-// (formaldehyde), both on the PaperDIY's I2C bus (G41 SDA, G42 SCL) with its power chip.
-// They're driven through M5Unified's I2C so everything on the bus goes through one driver.
+// (formaldehyde), on I2C: M5Unified's In_I2C on PaperDIY, or Arduino Wire (GPIO5/6) on EE05.
+#if defined(BOARD_XIAO_EE05)
+#include <Wire.h>
+using SensorI2C = TwoWire;
+#else
 #include <M5Unified.h>
+using SensorI2C = m5::I2C_Class;
+#endif
 
 #include "sensirion.h"
 
 class SensirionDevice {
  public:
-  SensirionDevice(m5::I2C_Class &bus, uint8_t address) : bus_(bus), address_(address) {}
+  SensirionDevice(SensorI2C &bus, uint8_t address) : bus_(bus), address_(address) {}
 
   // Sends a 16-bit command, then any argument words with their checksums
   bool command(uint16_t cmd, const uint16_t *args = nullptr, size_t n = 0);
@@ -18,13 +23,13 @@ class SensirionDevice {
   bool query(uint16_t cmd, uint32_t wait_ms, uint16_t *out, size_t words);
 
  private:
-  m5::I2C_Class &bus_;
+  SensorI2C &bus_;
   uint8_t address_;
 };
 
 class Sen66 {
  public:
-  explicit Sen66(m5::I2C_Class &bus) : dev_(bus, 0x6B) {}
+  explicit Sen66(SensorI2C &bus) : dev_(bus, 0x6B) {}
   bool begin();                       // false if there's no SEN66
   bool read(air::Sen66Values &out);   // true when a new reading came in (once a second)
   bool started() const { return started_; }
@@ -36,7 +41,7 @@ class Sen66 {
 
 class Sfa40 {
  public:
-  explicit Sfa40(m5::I2C_Class &bus) : dev_(bus, 0x5D) {}
+  explicit Sfa40(SensorI2C &bus) : dev_(bus, 0x5D) {}
   bool begin();                       // false if there's no SFA40
   bool read(air::Sfa40Values &out);
   bool found() const { return found_; }

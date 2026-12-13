@@ -11,7 +11,14 @@
 #include <vector>
 
 #include <cstring>
+#if defined(BOARD_XIAO_EE05)
+#include <Arduino.h>
+#include <M5GFX.h>
+#include <Wire.h>
+#include "epd_ee05.h"
+#else
 #include <M5Unified.h>
+#endif
 #include <Preferences.h>
 #include <WiFi.h>
 
@@ -35,10 +42,16 @@ using air::Metric;
 
 namespace {
 
+#if defined(BOARD_XIAO_EE05)
+M5Canvas canvas;
+Sen66 sen66(Wire);
+Sfa40 sfa40(Wire);
+#else
 M5Canvas canvas(&M5.Display);
 Sen66 sen66(m5::In_I2C);  // not M5.In_I2C: that reference is only set once M5 is constructed,
                            // which may be after these globals
 Sfa40 sfa40(m5::In_I2C);
+#endif
 
 air::History history;
 Preferences store;             // the settings namespace (the history used to be kept here too)
@@ -159,12 +172,16 @@ void keep_roaming() {
 }
 
 void setup_display() {
+#if defined(BOARD_XIAO_EE05)
+  epd_ee05::begin(config::kFlipScreen);
+#else
   // Landscape, the right way up for the PaperDIY standing on its long edge
   int rotation = M5.Display.getRotation();
   if (M5.Display.width() < M5.Display.height()) rotation = (rotation + 1) & 3;
   if (config::kFlipScreen) rotation = (rotation + 2) & 3;
   M5.Display.setRotation(rotation);
   M5.Display.setEpdMode(epd_mode_t::epd_quality);
+#endif
 
   canvas.setColorDepth(lgfx::color_depth_t::grayscale_8bit);
   canvas.setPsram(true);
@@ -313,6 +330,7 @@ ui::ScreenData screen_data() {
   return d;
 }
 
+#if !defined(BOARD_XIAO_EE05)
 // M5GFX's quality mode erases and redraws every pixel it is given, changed or not (a finished
 // pixel is marked done, so the next request for the same value counts as a change). Pushing the
 // whole canvas would flash the whole screen every minute, so only the blocks that changed since
@@ -375,6 +393,7 @@ void push_changed() {
     M5.Display.display();   // its own update, so the space between rectangles is left alone
   }
 }
+#endif  // !BOARD_XIAO_EE05
 
 void update_screen() {
   static unsigned long check_ms = 0;
@@ -389,6 +408,11 @@ void update_screen() {
   }
 
   ui::draw(canvas, d);
+#if defined(BOARD_XIAO_EE05)
+  const bool do_clean = clean_now || elapsed(cleaned_ms, config::kCleanRefreshMs);
+  epd_ee05::push(canvas, do_clean);
+  if (do_clean) cleaned_ms = millis();
+#else
   M5.Display.waitDisplay();
   bool push_all = shown_pixels == nullptr;
   if (clean_now || elapsed(cleaned_ms, config::kCleanRefreshMs)) {
@@ -411,6 +435,7 @@ void update_screen() {
   M5.Display.waitDisplay();
   if (!shown_pixels) shown_pixels = static_cast<uint8_t *>(heap_caps_malloc(canvas.bufferLength(), MALLOC_CAP_SPIRAM));
   if (shown_pixels) memcpy(shown_pixels, canvas.getBuffer(), canvas.bufferLength());
+#endif
 
   shown_signature = sig;
   shown_headline = d.advice.headline;
@@ -419,6 +444,62 @@ void update_screen() {
 }
 
 void check_buttons() {
+#if defined(BOARD_XIAO_EE05)
+  // Active-LOW buttons on EE05 top edge:
+  //   KEY2 (GPIO3, left button)  = Refresh (short press) / toggle Setup AP (hold 3 s)
+  //   KEY3 (GPIO8, right button) = Next Page (Main <-> Trends)
+  struct DebouncedBtn {
+    uint8_t pin;
+    bool stable = false;
+    bool raw_last = false;
+    unsigned long raw_ms = 0;
+    unsigned long pressed_ms = 0;
+    bool hold_fired = false;
+
+    void update(bool &short_press, bool &long_hold) {
+      short_press = long_hold = false;
+      const bool raw = (digitalRead(pin) == LOW);
+      const unsigned long now = millis();
+      if (raw != raw_last) {
+        raw_last = raw;
+        raw_ms = now;
+      }
+      if (now - raw_ms >= 35 && raw != stable) {
+        stable = raw;
+        if (stable) {
+          pressed_ms = now;
+          hold_fired = false;
+        } else if (!hold_fired) {
+          short_press = true;
+        }
+      }
+      if (stable && !hold_fired && (now - pressed_ms >= 3000)) {
+        hold_fired = true;
+        long_hold = true;
+      }
+    }
+  };
+
+  static DebouncedBtn btn_refresh{epd_ee05::kPinBtnRefresh};
+  static DebouncedBtn btn_page{epd_ee05::kPinBtnPage};
+
+  bool ref_short = false, ref_hold = false;
+  bool page_short = false, page_hold = false;
+  btn_refresh.update(ref_short, ref_hold);
+  btn_page.update(page_short, page_hold);
+
+  if (ref_hold) {
+    if (setup_mode) leave_setup(); else enter_setup();
+  }
+  if (ref_short) {
+    redraw_now = clean_now = true;
+  }
+  if (page_short) {
+    page = page == ui::Page::Main ? ui::Page::Trends : ui::Page::Main;
+    page_ms = millis();
+    redraw_now = true;
+  }
+#else
   M5.update();
   static bool held = false;   // G3 held for 3 seconds opens the setup hotspot, or closes it again
   if (M5.BtnB.pressedFor(3000)) {
@@ -435,6 +516,7 @@ void check_buttons() {
     redraw_now = true;
   }
   if (M5.BtnB.wasReleased() && !M5.BtnB.wasReleaseFor(3000)) redraw_now = clean_now = true;
+#endif
   if (page == ui::Page::Trends && elapsed(page_ms, config::kTrendsTimeoutMs)) {
     page = ui::Page::Main;
     redraw_now = true;
@@ -454,6 +536,15 @@ void log_readings() {
 }  // namespace
 
 void setup() {
+#if defined(BOARD_XIAO_EE05)
+  Serial.begin(115200);
+  pinMode(epd_ee05::kPinBtnRefresh, INPUT_PULLUP);
+  pinMode(epd_ee05::kPinBtnPage, INPUT_PULLUP);
+  // Power on the panel & extension 3V3 rail first, then start I2C on GPIO5/6
+  setup_display();
+  Wire.begin(epd_ee05::kPinSda, epd_ee05::kPinScl, 100000);
+  Serial.printf("PaperAir %s (EE05, built %s) starting\n", kVersion, kBuild);
+#else
   auto cfg = M5.config();
   cfg.clear_display = false;  // the first screen does a full refresh anyway
   M5.begin(cfg);
@@ -462,6 +553,7 @@ void setup() {
   Serial.printf("PaperAir %s (built %s) starting\n", kVersion, kBuild);
 
   setup_display();
+#endif
   store.begin("paperair");
   // The data partition; formatted the first time (a few seconds, once)
   history_fs = LittleFS.begin(true, "/littlefs", 4, "spiffs");

@@ -16,17 +16,30 @@ bool SensirionDevice::command(uint16_t cmd, const uint16_t *args, size_t n) {
   buf[0] = cmd >> 8;
   buf[1] = cmd & 0xFF;
   if (n) air::sensirion_pack(args, n, buf + 2);
+#if defined(BOARD_XIAO_EE05)
+  bus_.beginTransmission(address_);
+  const size_t len = 2 + 3 * n;
+  const bool ok = bus_.write(buf, len) == len;
+  return bus_.endTransmission() == 0 && ok;
+#else
   if (!bus_.start(address_, false, kFreq)) {
     bus_.stop();
     return false;
   }
   const bool ok = bus_.write(buf, 2 + 3 * n);
   return bus_.stop() && ok;
+#endif
 }
 
 bool SensirionDevice::read(uint16_t *out, size_t words) {
   uint8_t buf[3 * 9];
   if (words > 9) return false;
+#if defined(BOARD_XIAO_EE05)
+  const size_t nbytes = 3 * words;
+  if (bus_.requestFrom(address_, nbytes) != nbytes) return false;
+  for (size_t i = 0; i < nbytes; i++) buf[i] = static_cast<uint8_t>(bus_.read());
+  return air::sensirion_unpack(buf, words, out);
+#else
   if (!bus_.start(address_, true, kFreq)) {
     bus_.stop();
     return false;
@@ -34,6 +47,7 @@ bool SensirionDevice::read(uint16_t *out, size_t words) {
   const bool ok = bus_.read(buf, 3 * words, true);
   bus_.stop();
   return ok && air::sensirion_unpack(buf, words, out);
+#endif
 }
 
 bool SensirionDevice::query(uint16_t cmd, uint32_t wait_ms, uint16_t *out, size_t words) {

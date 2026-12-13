@@ -14,8 +14,13 @@
 
 namespace ui {
 
+#if defined(BOARD_XIAO_EE05)
+constexpr int kWidth = 800;
+constexpr int kHeight = 480;
+#else
 constexpr int kWidth = 960;
 constexpr int kHeight = 540;
+#endif
 
 enum class Page { Main, Trends };
 
