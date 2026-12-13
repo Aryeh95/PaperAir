@@ -23,3 +23,5 @@ jobs:
         run: |
           cp include/secrets.example.h include/secrets.h
           pio run -e paperdiy
+      - name: EE05 firmware
+        run: pio run -e ee05
