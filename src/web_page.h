@@ -186,6 +186,7 @@ input[type=file]{padding:8px}
 <h2>Display</h2><div class="card">
 <div class="row"><div><label>Temperature</label><div class="seg"><label><input type="radio" name="units" value="f" %F_SEL%><span>°F</span></label><label><input type="radio" name="units" value="c" %C_SEL%><span>°C</span></label></div></div>
 <div><label>Clock</label><div class="seg"><label><input type="radio" name="clock" value="12" %H12_SEL%><span>12-hour</span></label><label><input type="radio" name="clock" value="24" %H24_SEL%><span>24-hour</span></label></div></div></div>
+<label>Main screen layout</label><div class="seg"><label><input type="radio" name="layout" value="classic" %LAY_CLASSIC%><span>Classic</span></label><label><input type="radio" name="layout" value="split" %LAY_SPLIT%><span>Split charts</span></label></div>
 <label class="chk" style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;font-weight:400;margin:16px 0 4px"><input type="checkbox" name="co2_al" value="1" %CO2_SEL% style="width:18px;height:18px;margin:0">CO₂ alerts: tell me to open a window when CO₂ builds up</label>
 <label class="chk" style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;font-weight:400;margin:8px 0 4px"><input type="checkbox" name="voc_al" value="1" %VOC_SEL% style="width:18px;height:18px;margin:0">VOC alerts: tell me to air out the room when the VOC index is high</label>
 <p class="hint">Off: the reading is still shown and charted, but never changes the advice.</p>

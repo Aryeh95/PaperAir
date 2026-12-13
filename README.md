@@ -12,6 +12,7 @@ in a quiet row along the bottom.
 |---|---|
 | ![The air is fresh](preview/fresh.png) | ![Run the air purifier](preview/particles.png) |
 | ![Keep the windows shut](preview/smoke_outside.png) | ![24-hour trends](preview/trends.png) |
+| ![Split charts layout](preview/split.png) | |
 
 These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/sim_ee05.py`), which runs the same 800×480 drawing code and calibrated 9-tone greyscale LUT as the device and models the 4.26" panel's measured reflectances and dot gain (`measured_426.json`).
 

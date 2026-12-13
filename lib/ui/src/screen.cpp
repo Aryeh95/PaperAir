@@ -215,7 +215,7 @@ void chart(M5Canvas &c, const ScreenData &d, int x, int y, int w, int h, Metric 
   if (any && limit > lo && limit < top) {
     const int ly = Y(limit);
     for (int xx = x; xx < x + w; xx += 14) c.fillRect(xx, ly - 1, std::min(7, x + w - xx), 2, grey(5));
-    text(c, sans_small, limit_label, x, ly - 8, 5);
+    if (!limit_label.empty()) text(c, sans_small, limit_label, x, ly - 8, 5);
   }
   // Shaded area and line, broken where there were no readings
   int valid = 0, px = 0, py = 0, ex = -1, ey = -1;
@@ -359,6 +359,133 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   bottom_row(c, d, h.number.empty() ? Metric::Count : h.chart);
 }
 
+// ---- Split-column layout: hero + 24h chart on left, 3 live sparklines on right ---
+void metric_range(Metric m, float &lo, float &hi, float &limit) {
+  switch (m) {
+    case Metric::CO2:  lo = 400; hi = 1400; limit = lim::kCo2Act; break;
+    case Metric::PM25: lo = 0;   hi = 30;   limit = lim::kPm25Act; break;
+    case Metric::PM1:  lo = 0;   hi = 25;   limit = 0; break;
+    case Metric::PM10: lo = 0;   hi = 60;   limit = 45; break;
+    case Metric::VOC:  lo = 0;   hi = 350;  limit = lim::kVocAct; break;
+    case Metric::NOx:  lo = 0;   hi = 100;  limit = lim::kNoxAct; break;
+    case Metric::HCHO: lo = 0;   hi = 100;  limit = lim::kHchoAct; break;
+    default:           lo = 0;   hi = 100;  limit = 0; break;
+  }
+}
+
+void draw_split(M5Canvas &c, const ScreenData &d) {
+  const auto &a = d.advice;
+  top_line(c, d);
+
+#if defined(BOARD_XIAO_EE05)
+  constexpr int kSplitX = 486;
+  constexpr int kDivTop = 142;
+  constexpr int kDivBot = 446;
+  constexpr int kSplitHeroY = 230;
+  constexpr int kSplitChartY = 286;
+  constexpr int kSplitChartH = 122;
+  constexpr int kFooterY = 466;
+  constexpr int kSideY0 = 158;
+  constexpr int kSideStep = 102;
+  constexpr int kSideChartH = 54;
+#else
+  constexpr int kSplitX = 584;
+  constexpr int kDivTop = 156;
+  constexpr int kDivBot = 500;
+  constexpr int kSplitHeroY = 256;
+  constexpr int kSplitChartY = 318;
+  constexpr int kSplitChartH = 142;
+  constexpr int kFooterY = 524;
+  constexpr int kSideY0 = 176;
+  constexpr int kSideStep = 114;
+  constexpr int kSideChartH = 62;
+#endif
+  constexpr int kLeftW = kSplitX - 18 - kMargin;
+  constexpr int kRightX = kSplitX + 18;
+  constexpr int kRightW = kRight - kRightX;
+
+  // Headline + wrapped subtitle on left column
+  int y = kHeadY;
+  text(c, serif_head, a.headline, kMargin, y, 0);
+  const bool two_lines = (a.topic != Topic::None || a.mood == Mood::NoSensor) &&
+                         width(c, serif_head, a.detail) <= kLeftW;
+  std::string sub = a.outdoor;
+  if (two_lines) {
+    y += kHeadStep;
+    text(c, serif_head, a.detail, kMargin, y, 0);
+  } else {
+    sub = a.detail + (a.outdoor.empty() ? "" : " " + a.outdoor);
+  }
+  y += kSubStep;
+  for (const auto &line : wrap(c, sans_body, sub, kLeftW)) {
+    text(c, sans_body, line, kMargin, y, 5);
+    y += kWrapStep;
+  }
+
+  // Hero reading with unit beside the number + note underneath
+  const Hero h = hero(d);
+  const int base = std::max(kSplitHeroY, y + 66);
+  if (!h.number.empty()) {
+    text(c, serif_hero, h.number, kMargin - 4, base, 0);
+    const int nw = width(c, serif_hero, h.number);
+    text(c, sans_strong, h.unit, kMargin + nw + 8, base, 0);
+  } else {
+    text(c, sans_strong, h.unit, kMargin, base - 10, 0);
+  }
+  text(c, sans_note, h.note, kMargin, base + 28, 5);
+
+  // Large 24-hour hero chart
+  const int cy = std::max(kSplitChartY, base + 48);
+  const int ch = std::max(72, kSplitChartY + kSplitChartH - cy);
+  chart(c, d, kMargin, cy, kLeftW, ch, h.chart, h.lo, h.hi, h.limit, h.limit_label, true);
+
+  // Subtle vertical divider between left hero and right sparklines
+  c.fillRect(kSplitX, kDivTop, 1, kDivBot - kDivTop, grey(11));
+
+  // Right column: 3 stacked secondary metrics with live 24h sparklines
+  const Metric featured = h.number.empty() ? Metric::Count : h.chart;
+  const Metric side_candidates[] = {Metric::PM25, Metric::PM1, Metric::VOC, Metric::HCHO, Metric::CO2, Metric::PM10};
+  std::vector<Metric> side;
+  for (Metric m : side_candidates) {
+    if (side.size() >= 3) break;
+    if (m == featured) continue;
+    if (m == Metric::HCHO && !d.hcho_fitted) continue;
+    side.push_back(m);
+  }
+  for (size_t i = 0; i < side.size(); i++) {
+    const Metric m = side[i];
+    const Item it = item(d, m);
+    const int ry = kSideY0 + static_cast<int>(i) * kSideStep;
+    text(c, sans_caps, upper(it.label), kRightX, ry, 6);
+    text(c, serif_value, it.value, kRight, ry, 0, textdatum_t::baseline_right);
+    if (it.high) {
+      const int vw = width(c, serif_value, it.value);
+      c.fillRect(kRight - vw, ry + 5, vw, 3, grey(0));
+    }
+    float lo = 0, hi = 100, lim = 0;
+    metric_range(m, lo, hi, lim);
+    chart(c, d, kRightX, ry + 14, kRightW, kSideChartH, m, lo, hi, lim, "", false);
+  }
+
+  // Quiet bottom summary line for remaining readings
+  const Metric all_order[] = {Metric::CO2, Metric::PM25, Metric::PM1, Metric::PM10, Metric::VOC, Metric::NOx, Metric::HCHO};
+  std::string foot;
+  for (Metric m : all_order) {
+    if (m == featured) continue;
+    if (m == Metric::HCHO && !d.hcho_fitted) continue;
+    if (std::find(side.begin(), side.end(), m) != side.end()) continue;
+    const Item it = item(d, m);
+    if (!foot.empty()) foot += " · ";
+    foot += std::string(it.label) + " " + it.value;
+    if (!it.unit.empty()) foot += " " + it.unit;
+  }
+  if (d.indoor_aqi >= 0) {
+    if (!foot.empty()) foot += " · ";
+    foot += "AQI " + std::to_string(d.indoor_aqi);
+  }
+  text(c, sans_small, foot, kMargin, kFooterY, 6);
+}
+
 void trend_block(M5Canvas &c, const ScreenData &d, int y, const char *title, const char *unit, Metric m, float lo,
                  float hi, float limit, const std::string &limit_label, const char *f, bool labels) {
   const air::History &hist = *d.history;
@@ -398,6 +525,8 @@ void draw(M5Canvas &c, const ScreenData &d) {
   c.fillScreen(grey(15));
   if (d.page == Page::Trends) {
     draw_trends(c, d);
+  } else if (d.split_layout) {
+    draw_split(c, d);
   } else {
     draw_main(c, d);
   }
@@ -405,7 +534,7 @@ void draw(M5Canvas &c, const ScreenData &d) {
 }
 
 std::string signature(const ScreenData &d) {
-  std::string s = std::to_string((int) d.page) + '|' + (d.wifi_ok ? "w" : "-") + '|' +
+  std::string s = std::to_string((int) d.page) + '|' + (d.split_layout ? "s" : "c") + '|' + (d.wifi_ok ? "w" : "-") + '|' +
                   std::to_string(d.outdoor.ok ? d.outdoor.aqi : -1) + '|' + d.advice.headline + '|' + d.advice.detail +
                   '|' + d.advice.outdoor + '|' + std::to_string(d.history ? d.history->version() : 0) + '|' +
                   std::to_string(d.indoor_aqi);

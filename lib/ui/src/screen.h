@@ -33,6 +33,7 @@ struct ScreenData {
   bool hcho_fitted = false;             // an SFA40 is connected
   bool fahrenheit = true;
   bool clock_24h = false;
+  bool split_layout = false;            // true: hero + chart on left, 3 sparklines on right
   bool voc_alerts = true;               // false: no "past its limit" mark under VOC
   bool co2_alerts = true;               // false: no "past its limit" mark under CO2
   bool wifi_ok = true;

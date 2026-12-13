@@ -55,6 +55,7 @@ void settings_load() {
   settings.temperature_offset_c = p.getFloat("t_off", config::kTemperatureOffsetC);
   settings.fahrenheit = p.getBool("fahr", config::kFahrenheit);
   settings.clock_24h = p.getBool("clk24", config::kClock24h);
+  settings.split_layout = p.getBool("split", config::kSplitLayout);
   settings.voc_alerts = p.getBool("voc_al", true);
   settings.co2_alerts = p.getBool("co2_al", true);
   settings.time_zone = p.getString("tz", config::kTimeZone);
@@ -84,6 +85,7 @@ void settings_save() {
   p.putFloat("t_off", settings.temperature_offset_c);
   p.putBool("fahr", settings.fahrenheit);
   p.putBool("clk24", settings.clock_24h);
+  p.putBool("split", settings.split_layout);
   p.putBool("voc_al", settings.voc_alerts);
   p.putBool("co2_al", settings.co2_alerts);
   p.putString("tz", settings.time_zone);

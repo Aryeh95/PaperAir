@@ -317,6 +317,7 @@ ui::ScreenData screen_data() {
   d.hcho_fitted = sfa40.found();
   d.fahrenheit = settings.fahrenheit;
   d.clock_24h = settings.clock_24h;
+  d.split_layout = settings.split_layout;
   d.wifi_ok = WiFi.status() == WL_CONNECTED;
   const time_t t = time(nullptr);
   d.time_valid = t > 1700000000;  // set by the time server

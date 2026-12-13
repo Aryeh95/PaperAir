@@ -15,6 +15,7 @@ struct Settings {
   float temperature_offset_c = 0;
   bool fahrenheit = true;
   bool clock_24h = false;
+  bool split_layout = false;                // true: hero + chart on left, 3 sparklines on right
   bool voc_alerts = true;                   // false: the VOC index never triggers advice
   bool co2_alerts = true;                   // false: CO2 never triggers advice
   String time_zone;

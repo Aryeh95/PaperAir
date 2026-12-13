@@ -140,5 +140,7 @@ int main(int argc, char **argv) {
     d.indoor_aqi = -1;
   });
   render(c, out_dir, "trends", Day{}, clean, [](ui::ScreenData &d, air::Readings &) { d.page = ui::Page::Trends; });
+  render(c, out_dir, "split", Day{.co2_now = 640, .pm25_now = 8.5f, .hcho_now = 12, .voc_now = 311}, clean,
+         [](ui::ScreenData &d, air::Readings &) { d.split_layout = true; });
   return 0;
 }

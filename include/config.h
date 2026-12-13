@@ -8,6 +8,7 @@ constexpr const char *kTimeZone = "EST5EDT,M3.2.0,M11.1.0";  // US Eastern
 
 constexpr bool kFahrenheit = true;  // false for Celsius
 constexpr bool kClock24h = false;
+constexpr bool kSplitLayout = false;  // true: hero + chart on left, 3 sparklines on right
 
 // The SEN66 reads a little warm when it sits next to electronics. Measure against a thermometer
 // and put the difference here (degrees C, positive = sensor reads too warm); humidity is
