@@ -1,0 +1,305 @@
+"""
+Generates the back of PaperAir's case for the Seeed XIAO ePaper Display Board EE05 with Seeed's
+4.26" panel, holding the SEN66 (on Adafruit's SEN6x breakout) and the optional SFA40.
+
+The front is Seeed's own frame for this kit, printed as it is (or a remix of it with the same
+outside). Everything behind it is this one part: it continues the frame's sides, so the two read
+as one body, and its underside is cut flat so the whole thing leans back 10 degrees on the desk.
+There is no stand and no kickstand.
+
+Inside, behind the frame:
+  - SEN66: upright behind the right half, its face with the inlets and the outlet against the back
+    wall. Two collars on the wall carry a foam gasket that seals the inlets and the outlet to their
+    grilles, apart from each other and from the inside of the case. Its connector faces forward,
+    and the plug goes into the empty right-hand part of Seeed's frame. A retainer plate holds it.
+  - Adafruit's SEN6x breakout: pressed onto four pegs in the middle of the back wall.
+  - SFA40: face down in a shallow pocket in the back wall, upper left, over its own grille.
+  - Battery: held against Seeed's support plate by three ribs, as Seeed's back plate did.
+  - USB-C: a tunnel through the left side to the XIAO's port.
+  - The EE05's slide switch: a slot underneath; its two lower buttons: pin holes underneath.
+The underside is a 2 mm wall along the cut for the lean. The four M3 screws go through the back
+into the frame's corner posts, in long counterbores; the two lower ones break through that wall
+underneath at their back end, where the cut crosses them.
+
+Parts:
+  ee05_back.stl        printed on its back, as exported, without supports
+  ee05_retainer.stl    the SEN66's retainer plate: flat, three M3 x 8 screws (self-tapping into
+                       2.6 mm holes)
+  ee05_gasket.stl      the gasket's outline, 1.5 mm: print in TPU, or use it as a template to cut
+                       closed-cell foam
+
+Coordinates (mm): Seeed's own model of the kit (EN05 4.26 KIT): X to the right seen from the front,
+Y up, Z out of the screen. The frame's front face is at Z = -35.32 and its back edge at -48.16.
+The numbers below were measured from that model; nothing of Seeed's geometry is used or kept here.
+
+Usage:
+  pip install trimesh manifold3d numpy
+  python make_ee05_case.py --out stl
+"""
+
+import argparse
+import math
+import os
+
+import numpy as np
+import trimesh
+from manifold3d import CrossSection, JoinType, Manifold, OpType
+
+SEG = 64
+
+# --- Seeed's frame (measured from their model) ---
+F_X0, F_X1 = -63.19, 55.89          # outside, at the back edge
+F_Y0, F_Y1 = -42.57, 42.57
+F_R = 9.27                           # the corners' radius
+F_FRONT, F_BACK = -35.32, -48.16     # front face, back edge
+REBATE = 1.03                        # the frame's wall is this thin for its last 1.5 mm at the back
+REBATE_Z = -46.8                     # ...from F_BACK to here (the wall is 1.5 thick in front of it)
+BOSS_FACE = -46.29                   # where the four corner posts end
+BOSSES = [(-45.16, 36.14), (37.47, 36.17), (-45.08, -36.30), (37.37, -36.33)]
+TRAY_FREE_Z = -39.5                  # the support plate's back; the tray is empty behind it on the right
+
+# --- EE05 board, XIAO and battery (Seeed's model) ---
+USB = (-31.4, -25.95, -53.5)         # the XIAO's USB-C: its face (X), centre Y and Z
+SWITCH = (-3.0, 4.8, -52.7, -50.7)   # the slide switch's lever: x0, x1, z0, z1 (it points down)
+BUTTONS_LOW = [8.75, 14.55]          # X of the two buttons on the board's lower edge (they point down)
+BUTTON_Z = -51.95
+BATTERY = (-34.0, 28.5, -0.3, 40.2, -46.4)   # x0, x1, y0, y1, back face
+
+# --- The back ---
+WALL = 2.0
+DEPTH = 75.46                        # the back's outside, as -Z
+TILT = math.radians(10)              # lean back on the desk
+CHAMFER = 2.5                        # round the back edge (45 degrees, so it prints)
+SEAM = 0.5                           # a small chamfer where it meets the frame, so the joint looks intended
+CLR = 0.15
+RING_W, RING_Z = 1.2, -46.9          # the ring that goes into the frame's rebate
+
+COLUMN_R = 4.0                       # the screw columns
+SCREW_HOLE, HEAD_HOLE = 3.4, 6.6
+FLOOR_T = 3.0                        # under the head: an M3 x 10 then reaches 6 mm into the post
+COLUMN_FACE = BOSS_FACE - 0.1
+
+# --- SEN66 (Sensirion's drawing: 55.2 x 25.6 x 21.3; inlets and outlet on the 55.2 x 25.6 face, the
+# connector on the opposite face, 15 to 31 mm from the inlet end) ---
+SEN_L, SEN_W, SEN_H = 55.2, 25.6, 21.3
+SEN_CLR = 0.5                        # per side, as in the earlier SEN66 pod that fit
+SEN_X1 = F_X1 - WALL - SEN_CLR       # against the right wall
+SEN_X0 = SEN_X1 - SEN_W
+SEN_Y0 = -30.6                       # the inlet end, at the bottom
+SEN_Y1 = SEN_Y0 + SEN_L
+RETAINER_T = 2.0
+SEN_FRONT = F_BACK - RETAINER_T      # its connector face: the retainer is in front of it
+SEN_BACK = SEN_FRONT - SEN_H         # its inlet/outlet face
+GAP = 2.0                            # to the back wall: 1 mm collar and a 1.5 mm gasket squeezed to 1
+COLLAR_H, COLLAR_W = 1.0, 1.2
+INLET = (1.0, 12.5)                  # the inlets, along the length from the inlet end (all the width)
+OUTLET_C, OUTLET_R = 42.4, 11.0      # the outlet's centre along the length; it is centred across
+BACK_IN = SEN_BACK - GAP             # the back wall's inside
+assert abs((-DEPTH + WALL) - BACK_IN) < 0.01, (BACK_IN, -DEPTH + WALL)
+
+RETAINER_POSTS = [(24.5, -8.0), (50.5, 28.5), (50.5, -33.6)]
+POST_R, POST_HOLE = 3.0, 2.6
+
+# --- Adafruit SEN6x breakout: 25.4 x 17.8, M2.5 holes 2.54 in from each corner ---
+BO_X0, BO_Y0 = -8.0, -8.0
+BO_W, BO_H = 25.4, 17.8
+BO_STANDOFF = 3.0
+
+# --- SFA40 carrier: 16.9 x 14.8 x 3.4 ---
+SFA = (17.3, 15.2)
+SFA_C = (-43.0, 19.0)
+SFA_RECESS = 0.6
+
+# --- USB-C plug: overmould up to 12.4 x 8 ---
+USB_W, USB_H = 12.6, 8.4
+
+
+# ---------------------------------------------------------------------------------------------
+def box(x0, x1, y0, y1, z0, z1):
+    return Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
+
+
+def rr(x0, x1, y0, y1, r):
+    r = min(r, (x1 - x0) / 2 - 0.01, (y1 - y0) / 2 - 0.01)
+    return CrossSection.square([x1 - x0 - 2 * r, y1 - y0 - 2 * r]).translate([x0 + r, y0 + r]).offset(
+        r, JoinType.Round, circular_segments=SEG)
+
+
+def prism(section, z0, z1):
+    return section.extrude(z1 - z0).translate([0, 0, z0])
+
+
+def cyl(x, y, z0, z1, r):
+    return Manifold.cylinder(z1 - z0, r, circular_segments=SEG).translate([x, y, z0])
+
+
+def union(parts):
+    return Manifold.batch_boolean(parts, OpType.Add)
+
+
+OUTLINE = rr(F_X0, F_X1, F_Y0, F_Y1, F_R)
+
+
+def desk_keep():
+    """Everything above the desk: the plane through the frame's bottom back edge, rising 10 degrees
+    toward the back."""
+    t = math.tan(TILT)
+    big = box(-200, 200, 0, 400, -300, 300)
+    # rotate about X so that Y' = y + (z - F_BACK) * t ... keep y >= F_Y0 - (z - F_BACK) * t
+    ang = math.degrees(math.atan(t))
+    return big.rotate([ang, 0, 0]).translate([0, F_Y0, F_BACK])
+
+
+def grille_slots(x0, x1, ys, w):
+    return union([box(x0, x1, y - w / 2, y + w / 2, -DEPTH - 1, BACK_IN + 0.01) for y in ys])
+
+
+def sen_xy(u, w):
+    """A point on the SEN66's inlet/outlet face: u along its length from the inlet end, w across."""
+    return SEN_X1 - w, SEN_Y0 + u
+
+
+def back():
+    zb = -DEPTH
+    # The shell: the frame's outline, a small seam chamfer at the front, 45 degrees round the back
+    shell = Manifold.batch_hull([prism(OUTLINE.offset(-SEAM, JoinType.Round, circular_segments=SEG), F_BACK - 0.001, F_BACK),
+                                 prism(OUTLINE, zb + CHAMFER, F_BACK - SEAM)])
+    shell += Manifold.batch_hull([prism(OUTLINE, zb + CHAMFER, zb + CHAMFER + 0.001),
+                                  prism(OUTLINE.offset(-CHAMFER, JoinType.Round, circular_segments=SEG), zb, zb + 0.001)])
+    inner = OUTLINE.offset(-WALL, JoinType.Round, circular_segments=SEG)
+    s = shell - prism(inner, BACK_IN, F_BACK + 1)
+    # The ring into the frame's rebate
+    ring = OUTLINE.offset(-(REBATE + CLR), JoinType.Round, circular_segments=SEG) - \
+        OUTLINE.offset(-(REBATE + CLR + RING_W), JoinType.Round, circular_segments=SEG)
+    s += prism(ring, F_BACK - 0.01, RING_Z)
+    # The floor: the lean cut takes the bottom wall away toward the back, so put a wall back along
+    # the cut plane
+    s += shell ^ (desk_keep() - desk_keep().translate([0, WALL / math.cos(TILT), 0]))
+
+    add, cut = [], []
+    # Screw columns: from the frame's posts to the back wall, an M3 through the floor, the head in a
+    # long counterbore from the back
+    for (bx, by) in BOSSES:
+        add.append(cyl(bx, by, BACK_IN - 0.01, COLUMN_FACE, COLUMN_R))
+        cut.append(cyl(bx, by, COLUMN_FACE - FLOOR_T - 0.01, COLUMN_FACE + 1, SCREW_HOLE / 2))
+        cut.append(cyl(bx, by, zb - 1, COLUMN_FACE - FLOOR_T, HEAD_HOLE / 2))
+
+    # Battery: three ribs from the back wall to just behind it
+    for x in (-24.0, -2.0, 20.0):
+        add.append(box(x - 0.8, x + 0.8, 12.0, 36.0, BACK_IN - 0.01, BATTERY[4] - 0.3))
+
+    # SEN66 pocket: a rib on its left and one above it, halfway up its sides
+    z_rib = SEN_BACK + SEN_H * 0.45
+    add.append(box(SEN_X0 - SEN_CLR - 1.3, SEN_X0 - SEN_CLR, SEN_Y0, SEN_Y1 + SEN_CLR, BACK_IN - 0.01, z_rib))
+    add.append(box(SEN_X0 - SEN_CLR - 1.3, SEN_X1 + SEN_CLR + 0.01, SEN_Y1 + SEN_CLR, SEN_Y1 + SEN_CLR + 1.3, BACK_IN - 0.01, z_rib))
+    # ...the gasket collars, and the grilles inside them
+    ux0, ux1 = INLET
+    xa, ya = sen_xy(ux0, SEN_W - 1.0)
+    xb, yb = sen_xy(ux1, 1.0)
+    collar_in = (CrossSection.square([xb - xa, yb - ya]).translate([xa, ya]))
+    add.append(prism(collar_in - collar_in.offset(-COLLAR_W, JoinType.Miter), BACK_IN - 0.01, BACK_IN + COLLAR_H))
+    oc = sen_xy(OUTLET_C, SEN_W / 2)
+    ring_out = CrossSection.circle(OUTLET_R + COLLAR_W, SEG) - CrossSection.circle(OUTLET_R, SEG)
+    add.append(prism(ring_out.translate(list(oc)), BACK_IN - 0.01, BACK_IN + COLLAR_H))
+    # inlet grille: three slots across the width (94 mm^2 open; Sensirion asks for 56 or more)
+    cut.append(grille_slots(xa + 1.6, xb - 1.6, [ya + COLLAR_W + 1.2 + 2.95 * k for k in range(3)], 1.6))
+    # outlet grille: slots across the circle (about 210 mm^2; Sensirion asks for 148 or more)
+    slots = []
+    for k in range(-3, 4):
+        yc = oc[1] + 3.0 * k
+        h = math.sqrt(max(0.0, (OUTLET_R - 0.6) ** 2 - (abs(yc - oc[1]) + 0.9) ** 2))
+        if h > 2:
+            slots.append(box(oc[0] - h, oc[0] + h, yc - 0.9, yc + 0.9, zb - 1, BACK_IN + 0.01))
+    cut.append(union(slots))
+    # The retainer's three posts
+    for (px, py) in RETAINER_POSTS:
+        add.append(cyl(px, py, BACK_IN - 0.01, SEN_FRONT, POST_R))
+        cut.append(cyl(px, py, SEN_FRONT - 9, SEN_FRONT + 1, POST_HOLE / 2))
+
+    # Breakout: four standoffs with pegs (M2.5 holes, so 2.2 pegs)
+    for (hx, hy) in ((2.54, 2.54), (BO_W - 2.54, 2.54), (2.54, BO_H - 2.54), (BO_W - 2.54, BO_H - 2.54)):
+        x, y = BO_X0 + hx, BO_Y0 + hy
+        add.append(cyl(x, y, BACK_IN - 0.01, BACK_IN + BO_STANDOFF, 2.5))
+        add.append(Manifold.cylinder(1.6 + 1.0, 1.1, 0.9, circular_segments=SEG).translate(
+            [x, y, BACK_IN + BO_STANDOFF - 0.01]))
+
+    # SFA40: a pocket in the back wall with a low rim, and a grille
+    sx0, sx1 = SFA_C[0] - SFA[0] / 2, SFA_C[0] + SFA[0] / 2
+    sy0, sy1 = SFA_C[1] - SFA[1] / 2, SFA_C[1] + SFA[1] / 2
+    rim = CrossSection.square([SFA[0] + 2.4, SFA[1] + 2.4]).translate([sx0 - 1.2, sy0 - 1.2]) - \
+        CrossSection.square([SFA[0], SFA[1]]).translate([sx0, sy0])
+    add.append(prism(rim, BACK_IN - 0.01, BACK_IN + 1.5))
+    cut.append(box(sx0, sx1, sy0, sy1, BACK_IN - SFA_RECESS, BACK_IN + 0.01))
+    cut.append(grille_slots(sx0 + 3, sx1 - 3, [SFA_C[1] + 2.8 * k for k in (-1.5, -0.5, 0.5, 1.5)], 1.5))
+
+    # USB-C: a duct from the left side to the port
+    _, uy, uz = USB
+    duct = box(F_X0 + 0.5, USB[0] - 1.0, uy - USB_W / 2 - 1.2, uy + USB_W / 2 + 1.2, uz - USB_H / 2 - 1.2, F_BACK - 0.01)
+    add.append(duct)
+    cut.append(box(F_X0 - 1, USB[0] - 0.5, uy - USB_W / 2, uy + USB_W / 2, uz - USB_H / 2, uz + USB_H / 2))
+
+    s = (s + union(add)) - union(cut)
+    # Underneath: the slide switch's slot and the two buttons' pin holes
+    s -= box(SWITCH[0] - 1.0, SWITCH[1] + 1.0, F_Y0 - 5, F_Y0 + 4, SWITCH[2] - 0.2, SWITCH[3] + 0.2)
+    for bx in BUTTONS_LOW:
+        s -= Manifold.cylinder(10, 0.9, circular_segments=SEG).rotate([-90, 0, 0]).translate([bx, F_Y0 - 5, BUTTON_Z])
+    # Lean: cut level with the desk
+    s = s ^ desk_keep()
+    return s
+
+
+def retainer():
+    # Two bars across the SEN66's connector face, one at each end, joined along its left side, so the
+    # middle of the face (where the connector is, 15 to 31 mm from the inlet end) is open all the way
+    # across. The left side stays clear of the EE05 board (which reaches X = 22.2) and of Seeed's
+    # board post at (20.2, -16.3).
+    x0, x1 = 22.6, SEN_X1
+    y0, y1 = SEN_Y0, SEN_Y1 + 1.6 + 5.0
+    plate = CrossSection.square([x1 - x0, y1 - y0]).translate([x0, y0])
+    plate += CrossSection.square([x1 - 48.0, SEN_Y0 + 36.3]).translate([48.0, -36.3])   # the tab to the lower post
+    plate += CrossSection.circle(POST_R + 1.0, SEG).translate(list(RETAINER_POSTS[0]))
+    plate -= CrossSection.square([SEN_X1 + 1 - SEN_X0, SEN_L - 12.0]).translate([SEN_X0, SEN_Y0 + 6.0])
+    plate -= CrossSection.square([3.3, 8.6]).translate([22.0, -20.6])
+    for (px, py) in RETAINER_POSTS:
+        plate -= CrossSection.circle(1.7, SEG).translate([px, py])
+    return prism(plate, SEN_FRONT, F_BACK)
+
+
+def gasket():
+    xa, ya = sen_xy(INLET[0], SEN_W - 1.0)
+    xb, yb = sen_xy(INLET[1], 1.0)
+    rect = CrossSection.square([xb - xa, yb - ya]).translate([xa, ya])
+    g = rect.offset(0.6, JoinType.Miter) - rect.offset(-(COLLAR_W + 0.6), JoinType.Miter)
+    oc = sen_xy(OUTLET_C, SEN_W / 2)
+    g += (CrossSection.circle(OUTLET_R + COLLAR_W + 0.6, SEG) - CrossSection.circle(OUTLET_R - 0.6, SEG)).translate(list(oc))
+    return prism(g, 0, 1.5)
+
+
+def on_bed(m):
+    lo = np.asarray(m.bounding_box()[:3])
+    return m.translate([0, 0, -lo[2]])
+
+
+def to_trimesh(m):
+    mesh = m.to_mesh()
+    return trimesh.Trimesh(vertices=np.asarray(mesh.vert_properties)[:, :3], faces=np.asarray(mesh.tri_verts))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="stl")
+    args = ap.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    b = back()
+    # Print on its back: flip so the back wall is on the bed
+    to_trimesh(on_bed(b.rotate([180, 0, 0]))).export(os.path.join(args.out, "ee05_back.stl"))
+    to_trimesh(on_bed(retainer())).export(os.path.join(args.out, "ee05_retainer.stl"))
+    to_trimesh(gasket()).export(os.path.join(args.out, "ee05_gasket.stl"))
+    # The parts where they sit, for checking and pictures
+    to_trimesh(b).export(os.path.join(args.out, "_ee05_back_in_place.stl"))
+    to_trimesh(retainer()).export(os.path.join(args.out, "_ee05_retainer_in_place.stl"))
+    print("back", b.volume(), "genus", b.genus())
+
+
+if __name__ == "__main__":
+    main()
