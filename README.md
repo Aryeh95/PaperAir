@@ -1,6 +1,6 @@
 # PaperAir
 
-An air quality display for the living room, on the M5Stack PaperDIY's 4.7" e-paper screen.
+An air quality display for the living room, on the **Seeed Studio XIAO ePaper Display Board EE05** (4.26" 800×480 e-paper panel) or the **M5Stack PaperDIY** (4.7" 960×540 e-paper panel).
 
 Most air monitors show a wall of numbers. PaperAir says in plain words whether to do anything,
 shows the reading behind that advice with its last 24 hours, and keeps every other reading
@@ -13,8 +13,7 @@ in a quiet row along the bottom.
 | ![The air is fresh](preview/fresh.png) | ![Run the air purifier](preview/particles.png) |
 | ![Keep the windows shut](preview/smoke_outside.png) | ![24-hour trends](preview/trends.png) |
 
-These pictures come from the desktop preview, which runs the same drawing code as the device and
-reduces it to the panel's 16 greys.
+These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/sim_ee05.py`), which runs the same 800×480 drawing code and calibrated 9-tone greyscale LUT as the device and models the 4.26" panel's measured reflectances and dot gain (`measured_426.json`).
 
 ## What it tells you
 
@@ -46,38 +45,31 @@ They're all in [`lib/air/src/advice.h`](lib/air/src/advice.h) if you'd like to c
 
 ## Hardware
 
-- **M5Stack PaperDIY** (K159-B): an ESP32-S3 with 16 MB flash and 8 MB PSRAM, driving a 4.7" 960×540
-  e-paper panel.
-- **Sensirion SEN66:** PM1 to PM10, CO₂, VOC and NOx index, temperature and humidity.
+- **Seeed Studio XIAO ePaper Display Board EE05** (XIAO ESP32-S3 Plus, 16 MB flash, 8 MB octal PSRAM) + **Seeed 4.26" 800×480 e-paper panel** (Good Display `GDEQ0426T82`, 4 native greys + 5 calibrated checkerboard mixes), or **M5Stack PaperDIY** (K159-B, 4.7" 960×540).
+- **Sensirion SEN66** (with an Adafruit 6331 SEN6x breakout): PM1 to PM10, CO₂, VOC and NOx index, temperature and humidity.
 - **Sensirion SFA40** (optional): formaldehyde. PaperAir finds it at startup. Without one, the
   formaldehyde reading and its chart are left out.
 
-Both sensors share the PaperDIY's system I2C bus with its power chip:
+Both sensors share the board's I2C bus:
 
-| PaperDIY | SEN66 | SFA40 |
-|---|---|---|
-| 3V3 | VDD | VDD |
-| GND | GND | GND |
-| G41 (SDA) | SDA | SDA |
-| G42 (SCL) | SCL | SCL |
+| EE05 (XIAO / Ext Port) | PaperDIY | SEN66 | SFA40 |
+|---|---|---|---|
+| 3V3 | 3V3 | VDD | VDD |
+| GND | GND | GND | GND |
+| GPIO5 (D4 / SDA) | G41 (SDA) | SDA | SDA |
+| GPIO6 (D5 / SCL) | G42 (SCL) | SCL | SCL |
 
-The addresses don't clash (power chip 0x6E, SEN66 0x6B, SFA40 0x5D), and the bus already has
-pull-up resistors. The SEN66 has a fan and a CO₂ sensor, so it draws more current than most I2C
-parts. Power it from a 3.3 V supply pin, not a GPIO.
+The addresses don't clash (SEN66 `0x6B`, SFA40 `0x5D`). The SEN66 has a fan and a CO₂ sensor, so it draws more current than most I2C parts—power it from a 3.3 V supply pin, not a GPIO.
 
 ### Enclosures
 
-[`enclosure/`](enclosure) has two 3D-printed designs, each with the SEN66 and SFA40 inside, plus
-the FPC wiring:
-- **A slim frame** for the bare board and panel.
-- **A desk stand** for a PaperDIY in M5Stack's case.
-
-![The slim frame](enclosure/render_frame.png)
+- **EE05 15° Desktop Enclosure** ([`enclosure/ee05/`](enclosure/ee05)): support-free 3D-printable angled tabletop monitor for the 4.26" panel, EE05 (flush left-side USB-C + top `REFRESH` and `PAGE` button plungers), integrated Sensirion SEN66 snap-fit retainer, Adafruit 6331 breakout, and SFA40 membrane grill, using CNC Kitchen `M3×5.7` and `M2×3` heat-set inserts.
+- **PaperDIY Enclosures** ([`enclosure/`](enclosure)): slim wall frame and desk stand for the M5Stack PaperDIY.
 
 ## Setting it up
 
 1. Install [PlatformIO](https://platformio.org/install) (the VS Code extension or the command line).
-2. Connect the PaperDIY by USB and run `pio run -t upload`. Use `pio device monitor` to watch the
+2. Connect the board by USB and run `pio run -e ee05 -t upload` (or `pio run -e paperdiy -t upload` for PaperDIY). Use `pio device monitor` to watch the
    log.
 3. The screen says "Set me up" and the PaperDIY opens a Wi-Fi hotspot called **PaperAir-Setup**
    (password `paperair`). Join it with a phone; the settings page opens by itself (or go to
@@ -141,10 +133,10 @@ The JSON API below still works too, for anything that would rather poll.
 
 Once it's on the wall you don't need the cable. After a `git pull`, either
 
-- `pio run -e paperdiy-ota -t upload` sends the new firmware to `paperair.local` with the web
+- `pio run -e ee05-ota -t upload` (or `paperdiy-ota` for PaperDIY) sends the new firmware to `paperair.local` with the web
   password (`PAPERAIR_PASSWORD=... ` in front if you changed it on the settings page, and
   `PAPERAIR_HOST=192.168.1.50` if mDNS doesn't resolve on your computer), or
-- build with `pio run`, then on the settings page choose `.pio/build/paperdiy/firmware.bin`
+- build with `pio run -e ee05`, then on the settings page choose `.pio/build/ee05/firmware.bin`
   under **Firmware** and press Install.
 
 The settings and the 24-hour history stay. A new firmware runs as "not confirmed" until it has
@@ -156,15 +148,15 @@ time.
 ### Setup mode
 
 The hotspot opens by itself when there is no Wi-Fi saved, when joining keeps failing for a
-minute, or when the **G3** button is held for 3 seconds (hold it again, or wait 15 minutes, to
+minute, or when the **REFRESH** button (`KEY2` on EE05 / `G3` on PaperDIY) is held for 3 seconds (hold it again, or wait 15 minutes, to
 close it). While it is open the screen says how to reach it.
 
 ### Buttons
 
-| Button | Does |
-|---|---|
-| G4 | Switch between the main page and the 24-hour trends. The trends page goes back by itself after 2 minutes. |
-| G3 | A full black-and-white refresh, to clear any ghosting. One also happens every hour. Held for 3 seconds: open or close the setup hotspot. |
+| EE05 (Top Label) | PaperDIY | Does |
+|---|---|---|
+| `KEY3` / GPIO8 (**PAGE**) | `G4` | Switch between the main page and the 24-hour trends. The trends page goes back by itself after 2 minutes. |
+| `KEY2` / GPIO3 (**REFRESH**) | `G3` | A full refresh to clear any ghosting (one also happens every hour). Held for 3 seconds: open or close the setup hotspot. |
 
 The 24-hour history is saved to flash every 5 minutes and comes back after a restart or a power
 cut, with a gap for the time the PaperDIY was off.
@@ -195,17 +187,18 @@ Outdoor air is fetched every 10 minutes, which is about 4,300 PurpleAir requests
 ## Working on it
 
 ```sh
-pio test -e native            # unit tests for the maths, parsing and advice
-pio run -e preview -t exec    # redraw preview/*.png (needs SDL2: apt install libsdl2-dev / brew install sdl2)
-python tools/make_fonts.py    # regenerate the fonts after changing a size (needs pillow and fonttools)
+pio test -e native                    # unit tests for the maths, parsing and advice
+python preview/ee05_sim/sim_ee05.py   # redraw preview/*.png with the EE05 4.26" optical simulator
+pio run -e preview -t exec            # redraw PaperDIY 960x540 preview/*.png (needs SDL2)
+python tools/make_fonts.py            # regenerate the fonts after changing a size (needs pillow and fonttools)
 ```
 
 | Folder | Holds |
 |---|---|
 | `lib/air` | Plain C++ with no hardware: AQI, EPA correction, humidity compensation, PurpleAir and AirNow parsing, the 24-hour history and its save format, the Sensirion protocol checks, and the advice. It's all tested on a PC. |
-| `lib/ui` | The screens, drawn with M5GFX into a 960×540 canvas. The device and the desktop preview share this code. |
-| `src` | The device: sensor drivers, Wi-Fi and outdoor air, buttons, and when to refresh the screen. |
-| `preview` | The desktop preview. |
+| `lib/ui` | The screens, drawn with M5GFX into an 800×480 (EE05) or 960×540 (PaperDIY) canvas. The device and desktop simulators share this code. |
+| `src` | The device: `epd_ee05` 4.26" GxEPD2_4G driver + calibrated 9-tone LUT, sensor drivers, Wi-Fi and outdoor air, buttons, and refresh scheduling. |
+| `preview` | Desktop previews and the self-contained EE05 optical panel simulator (`preview/ee05_sim/`). |
 
 ## Licence
 
