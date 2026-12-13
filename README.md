@@ -7,18 +7,17 @@ shows the reading behind that advice large with its last 24 hours, plots three m
 beside it, and keeps the rest in a quiet line along the bottom. Which readings get a plot, and how
 far back the plots go, is set on the settings page.
 
-![Open a window: CO₂ has been building for about 2 hours](preview/co2.png)
+![Open a window: CO₂ has been building for about 2 hours](preview/ee05/co2.png)
 
 | | |
 |---|---|
-| ![The air is fresh](preview/fresh.png) | ![Run the air purifier](preview/particles.png) |
-| ![Keep the windows shut](preview/smoke_outside.png) | ![24-hour trends](preview/trends.png) |
+| ![The air is fresh](preview/ee05/fresh.png) | ![Run the air purifier](preview/ee05/particles.png) |
+| ![Keep the windows shut](preview/ee05/smoke_outside.png) | ![24-hour trends](preview/ee05/trends.png) |
 
-These pictures come from the desktop preview, which runs the same drawing code as the device and
-reduces it to the PaperDIY panel's 16 greys. The same screens on the EE05's 4.26" panel are in
-[`preview/ee05/`](preview/ee05), from `preview/ee05_sim/sim_ee05.py`: it draws the 800×480 layout,
-applies the firmware's 9-tone grey table, and models the panel's measured greys and dot gain
-(`measured_426.json`).
+These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/sim_ee05.py`), which
+runs the same 800×480 drawing code and calibrated 9-tone grey table as the device and models the
+4.26" panel's measured reflectances and dot gain (`measured_426.json`). The PaperDIY's 960×540
+versions are in [`preview/`](preview).
 
 ## What it tells you
 
@@ -72,25 +71,25 @@ the bus needs them from elsewhere: the Adafruit SEN6x breakout's 10 kΩ ones are
 
 ### Enclosures
 
-[`enclosure/`](enclosure) has 3D-printed designs, each with the SEN66 and SFA40 inside:
+EE05:
+- **15° desktop enclosure** ([`enclosure/ee05/`](enclosure/ee05)): support-free 3D-printable angled
+  tabletop monitor for the 4.26" panel and the EE05 (flush left-side USB-C and top `REFRESH` and
+  `PAGE` button plungers), with an integrated Sensirion SEN66 snap-fit retainer, the Adafruit 6331
+  breakout and an SFA40 membrane grille, using CNC Kitchen `M3×5.7` and `M2×3` heat-set inserts.
+- **Back for Seeed's frame** ([`enclosure/`](enclosure), `make_ee05_case.py`): one printed back behind
+  the frame from Seeed's EN05 kit.
+
+PaperDIY ([`enclosure/`](enclosure)):
 - **A saddle** (recommended) for a PaperDIY in M5Stack's own case, with the sensors in a foot behind it.
 - **A slim frame** for the bare PaperDIY board and panel.
 - **A desk stand** for a PaperDIY in M5Stack's case.
-- **EE05 15° desktop enclosure** ([`enclosure/ee05/`](enclosure/ee05)): a support-free angled case for
-  the EE05 and the 4.26" panel, with the USB-C port flush in the left side, top `REFRESH` and `PAGE`
-  button plungers, a snap-in SEN66, the Adafruit 6331 breakout and an SFA40 grille, using `M3×5.7`
-  and `M2×3` heat-set inserts.
-- **EE05 back for Seeed's frame** ([`enclosure/`](enclosure), `make_ee05_case.py`): one printed back
-  behind the frame from Seeed's EN05 kit.
-
-![The saddle](enclosure/render_saddle.png)
 
 ## Setting it up
 
 1. Install [PlatformIO](https://platformio.org/install) (the VS Code extension or the command line).
 2. Connect the board by USB and run `pio run -e ee05 -t upload` (or `pio run -e paperdiy -t upload` for PaperDIY). Use `pio device monitor` to watch the
    log.
-3. The screen says "Set me up" and the PaperDIY opens a Wi-Fi hotspot called **PaperAir-Setup**
+3. The screen says "Set me up" and PaperAir opens a Wi-Fi hotspot called **PaperAir-Setup**
    (password `paperair`). Join it with a phone; the settings page opens by itself (or go to
    http://192.168.4.1/). Pick your Wi-Fi, enter its password, and fill in:
    - a PurpleAir read key and the sensor index of a PurpleAir sensor near you, plus a backup if you
@@ -103,7 +102,7 @@ the bus needs them from elsewhere: the Adafruit SEN6x breakout's 10 kΩ ones are
      or a reading of your choice), the three beside it, and 6, 12 or 24 hours
    - whether CO₂ and the VOC index may change the advice
 
-   Save, and the PaperDIY joins your network. Everything is kept in flash on the device, so a
+   Save, and PaperAir joins your network. Everything is kept in flash on the device, so a
    `git pull` and a new upload never touch it.
 
 You can skip the hotspot by copying `include/secrets.example.h` to `include/secrets.h` and
@@ -182,7 +181,7 @@ close it). While it is open the screen says how to reach it.
 | `KEY2` / GPIO3 (**REFRESH**) | `G3` | A full refresh to clear any ghosting (one also happens every hour). Held for 3 seconds: open or close the setup hotspot. |
 
 The 24-hour history is saved to flash every 5 minutes and comes back after a restart or a power
-cut, with a gap for the time the PaperDIY was off.
+cut, with a gap for the time it was off.
 
 ### Temperature offset
 
@@ -211,8 +210,8 @@ Outdoor air is fetched every 10 minutes, which is about 4,300 PurpleAir requests
 
 ```sh
 pio test -e native                    # unit tests for the maths, parsing and advice
-python preview/ee05_sim/sim_ee05.py   # redraw preview/*.png with the EE05 4.26" optical simulator
-pio run -e preview -t exec            # redraw PaperDIY 960x540 preview/*.png (needs SDL2)
+python preview/ee05_sim/sim_ee05.py   # redraw preview/ee05/*.png with the EE05 4.26" optical simulator
+pio run -e preview -t exec            # redraw the PaperDIY's 960x540 preview/*.png (needs SDL2)
 python tools/make_fonts.py            # regenerate the fonts after changing a size (needs pillow and fonttools)
 ```
 
