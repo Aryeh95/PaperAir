@@ -111,8 +111,8 @@ int main() {
     fprintf(stderr, "could not create the canvas\n");
     return 1;
   }
-  air::Outdoor clean{true, 26, 6.1f};
-  air::Outdoor smoky{true, 168, 88};
+  air::Outdoor clean{true, 26, 6.1f, "PurpleAir"};
+  air::Outdoor smoky{true, 168, 88, "PurpleAir"};
 
   render(c, "co2", Day{}, clean);
   render(c, "fresh", Day{.co2_now = 640, .pm25_now = 3.4f, .hcho_now = 16, .voc_now = 96}, clean);
@@ -124,6 +124,16 @@ int main() {
     d.history = &empty;
     d.indoor_aqi = -1;
   });
+  // The plots as chosen in the settings: particles large, six hours
+  render(c, "custom", Day{.co2_now = 880, .pm25_now = 11, .voc_now = 170, .cooking = true}, clean,
+         [](ui::ScreenData &d, air::Readings &) {
+           d.big = Metric::PM25;
+           d.side[0] = Metric::CO2;
+           d.side[1] = Metric::HCHO;
+           d.side[2] = Metric::VOC;
+           d.span_hours = 6;
+           d.fit_scale = true;
+         });
   render(c, "trends", Day{}, clean, [](ui::ScreenData &d, air::Readings &) { d.page = ui::Page::Trends; });
   return 0;
 }

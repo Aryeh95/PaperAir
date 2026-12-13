@@ -23,7 +23,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-OUT_DIR = os.path.join(ROOT, "preview")
+OUT_DIR = os.path.join(ROOT, "preview", "ee05")   # the PaperDIY's own previews stay in preview/
 
 
 def find_m5gfx():
@@ -91,6 +91,7 @@ def main():
     srcs += sorted(glob.glob(os.path.join(m5, "lgfx", "Fonts", "*", "*.c")))
     srcs += sorted(glob.glob(os.path.join(m5, "lgfx", "utility", "*.c")))
 
+    os.makedirs(OUT_DIR, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="paperair_ee05_sim_") as tmp:
         exe = os.path.join(tmp, "sim_ee05.exe" if os.name == "nt" else "sim_ee05")
         cmd = [

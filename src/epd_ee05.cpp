@@ -92,7 +92,9 @@ void begin(bool flip_screen) {
   SPI.end();
   SPI.begin(kPinSck, kPinMiso, kPinMosi, kPinCs);
 
-  epd.init(115200, true, 10, false, SPI, SPISettings(4000000, MSBFIRST, SPI_MODE0));
+  // Not "initial": that would wipe the panel white with a full refresh of its own before the
+  // first picture. A full refresh doesn't depend on what the panel showed before.
+  epd.init(115200, false, 10, false, SPI, SPISettings(4000000, MSBFIRST, SPI_MODE0));
   // On EE05, rotation 2 puts row 0 at the top with the FPC on the right (matching weathergov-epd).
   epd.setRotation(flip_screen ? 2 : 0);
 }

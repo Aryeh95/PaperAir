@@ -140,7 +140,14 @@ int main(int argc, char **argv) {
     d.indoor_aqi = -1;
   });
   render(c, out_dir, "trends", Day{}, clean, [](ui::ScreenData &d, air::Readings &) { d.page = ui::Page::Trends; });
-  render(c, out_dir, "split", Day{.co2_now = 640, .pm25_now = 8.5f, .hcho_now = 12, .voc_now = 311}, clean,
-         [](ui::ScreenData &d, air::Readings &) { d.split_layout = true; });
+  render(c, out_dir, "custom", Day{.co2_now = 880, .pm25_now = 11, .voc_now = 170, .cooking = true}, clean,
+         [](ui::ScreenData &d, air::Readings &) {
+           d.big = Metric::PM25;
+           d.side[0] = Metric::CO2;
+           d.side[1] = Metric::HCHO;
+           d.side[2] = Metric::VOC;
+           d.span_hours = 6;
+           d.fit_scale = true;
+         });
   return 0;
 }

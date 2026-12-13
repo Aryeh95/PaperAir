@@ -3,8 +3,9 @@
 An air quality display for the living room, on the **Seeed Studio XIAO ePaper Display Board EE05** (4.26" 800×480 e-paper panel) or the **M5Stack PaperDIY** (4.7" 960×540 e-paper panel).
 
 Most air monitors show a wall of numbers. PaperAir says in plain words whether to do anything,
-shows the reading behind that advice with its last 24 hours, and keeps every other reading
-in a quiet row along the bottom.
+shows the reading behind that advice large with its last 24 hours, plots three more readings
+beside it, and keeps the rest in a quiet line along the bottom. Which readings get a plot, and how
+far back the plots go, is set on the settings page.
 
 ![Open a window: CO₂ has been building for about 2 hours](preview/co2.png)
 
@@ -12,9 +13,12 @@ in a quiet row along the bottom.
 |---|---|
 | ![The air is fresh](preview/fresh.png) | ![Run the air purifier](preview/particles.png) |
 | ![Keep the windows shut](preview/smoke_outside.png) | ![24-hour trends](preview/trends.png) |
-| ![Split charts layout](preview/split.png) | |
 
-These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/sim_ee05.py`), which runs the same 800×480 drawing code and calibrated 9-tone greyscale LUT as the device and models the 4.26" panel's measured reflectances and dot gain (`measured_426.json`).
+These pictures come from the desktop preview, which runs the same drawing code as the device and
+reduces it to the PaperDIY panel's 16 greys. The same screens on the EE05's 4.26" panel are in
+[`preview/ee05/`](preview/ee05), from `preview/ee05_sim/sim_ee05.py`: it draws the 800×480 layout,
+applies the firmware's 9-tone grey table, and models the panel's measured greys and dot gain
+(`measured_426.json`).
 
 ## What it tells you
 
@@ -62,10 +66,24 @@ Both sensors share the board's I2C bus:
 
 The addresses don't clash (SEN66 `0x6B`, SFA40 `0x5D`). The SEN66 has a fan and a CO₂ sensor, so it draws more current than most I2C parts—power it from a 3.3 V supply pin, not a GPIO.
 
+Pull-ups: the PaperDIY's bus already has them. The EE05 and the XIAO have none, so on the EE05
+the bus needs them from elsewhere: the Adafruit SEN6x breakout's 10 kΩ ones are enough, or add
+4.7 kΩ from SDA and SCL to 3.3 V.
+
 ### Enclosures
 
-- **EE05 15° Desktop Enclosure** ([`enclosure/ee05/`](enclosure/ee05)): support-free 3D-printable angled tabletop monitor for the 4.26" panel, EE05 (flush left-side USB-C + top `REFRESH` and `PAGE` button plungers), integrated Sensirion SEN66 snap-fit retainer, Adafruit 6331 breakout, and SFA40 membrane grill, using CNC Kitchen `M3×5.7` and `M2×3` heat-set inserts.
-- **PaperDIY Enclosures** ([`enclosure/`](enclosure)): slim wall frame and desk stand for the M5Stack PaperDIY.
+[`enclosure/`](enclosure) has 3D-printed designs, each with the SEN66 and SFA40 inside:
+- **A saddle** (recommended) for a PaperDIY in M5Stack's own case, with the sensors in a foot behind it.
+- **A slim frame** for the bare PaperDIY board and panel.
+- **A desk stand** for a PaperDIY in M5Stack's case.
+- **EE05 15° desktop enclosure** ([`enclosure/ee05/`](enclosure/ee05)): a support-free angled case for
+  the EE05 and the 4.26" panel, with the USB-C port flush in the left side, top `REFRESH` and `PAGE`
+  button plungers, a snap-in SEN66, the Adafruit 6331 breakout and an SFA40 grille, using `M3×5.7`
+  and `M2×3` heat-set inserts.
+- **EE05 back for Seeed's frame** ([`enclosure/`](enclosure), `make_ee05_case.py`): one printed back
+  behind the frame from Seeed's EN05 kit.
+
+![The saddle](enclosure/render_saddle.png)
 
 ## Setting it up
 
@@ -81,6 +99,9 @@ The addresses don't clash (SEN66 `0x6B`, SFA40 `0x5D`). The SEN66 has a fan and 
    - °F or °C, the 12/24-hour clock, the time zone, and a password for the web page
    - a static IP address if you want one (DHCP otherwise), and whether to roam on a mesh
      network (join the strongest access point, and move when the signal gets weak)
+   - the main screen's plots: the big one (automatic: CO₂ until another reading needs attention,
+     or a reading of your choice), the three beside it, and 6, 12 or 24 hours
+   - whether CO₂ and the VOC index may change the advice
 
    Save, and the PaperDIY joins your network. Everything is kept in flash on the device, so a
    `git pull` and a new upload never touch it.
@@ -123,10 +144,10 @@ YAML to write:
 
 Within a few seconds a **PaperAir** device appears under the MQTT integration with CO₂, PM1, PM2.5,
 PM10, VOC and NOx index, formaldehyde (with an SFA40), temperature, humidity, indoor and outdoor
-AQI, outdoor PM2.5, the advice headline, an **Air status** of `fresh` / `fine` / `act` / `urgent`
-for automations, and the Wi-Fi signal. Three buttons refresh the screen, switch its page and
-restart it. Readings are sent every 30 seconds; if PaperAir goes offline its sensors show as
-unavailable. The device card on the web page shows whether it is connected.
+AQI, outdoor PM2.5, the advice headline, an **Air status** of `starting` / `no_sensor` / `fresh` /
+`fine` / `act` / `urgent` for automations, and the Wi-Fi signal. Three buttons refresh the screen,
+switch its page and restart it. Readings are sent every 30 seconds; if PaperAir goes offline its
+sensors show as unavailable. The device card on the web page shows whether it is connected.
 
 The JSON API below still works too, for anything that would rather poll.
 
@@ -148,8 +169,9 @@ time.
 
 ### Setup mode
 
-The hotspot opens by itself when there is no Wi-Fi saved, when joining keeps failing for a
-minute, or when the **REFRESH** button (`KEY2` on EE05 / `G3` on PaperDIY) is held for 3 seconds (hold it again, or wait 15 minutes, to
+The hotspot opens by itself when there is no Wi-Fi saved, when joining keeps failing for 3
+minutes, or when the **REFRESH** button (`KEY2` on the EE05, `G3` on the PaperDIY) is held for 3
+seconds (hold it again, or wait 15 minutes, to
 close it). While it is open the screen says how to reach it.
 
 ### Buttons
@@ -165,8 +187,8 @@ cut, with a gap for the time the PaperDIY was off.
 ### Temperature offset
 
 Once the SEN66 is in its enclosure, compare its temperature with a thermometer for an hour. Put the
-difference in the settings page (or `kTemperatureOffsetC` in `config.h`). Humidity is corrected to
-match.
+adjustment in the settings page (or `kTemperatureOffsetC` in `config.h`, for example `-2.0` if it
+reads 2 °C warm). Humidity is corrected to match.
 
 ## Outdoor air
 

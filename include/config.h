@@ -8,11 +8,10 @@ constexpr const char *kTimeZone = "EST5EDT,M3.2.0,M11.1.0";  // US Eastern
 
 constexpr bool kFahrenheit = true;  // false for Celsius
 constexpr bool kClock24h = false;
-constexpr bool kSplitLayout = false;  // true: hero + chart on left, 3 sparklines on right
 
 // The SEN66 reads a little warm when it sits next to electronics. Measure against a thermometer
-// and put the difference here (degrees C, positive = sensor reads too warm); humidity is
-// corrected to match.
+// and put the adjustment here (degrees C added to the reading, e.g. -2.0 if it reads 2 C too warm);
+// humidity is corrected to match.
 constexpr float kTemperatureOffsetC = 0.0f;
 
 // Turn the picture upside down. True for the enclosures here, which stand the PaperDIY with its
@@ -24,8 +23,14 @@ constexpr bool kFlipScreen = true;
 constexpr bool kPowerLed = false;
 
 // How often the screen may redraw when only numbers have changed. Advice changes and button
-// presses redraw straight away.
+// presses redraw straight away. On the EE05 every redraw is a full refresh of the whole 4.26"
+// panel (about 4 s, flashing), because it only does partial updates in black and white; so it
+// waits longer there. The clock on screen is then the time of the last redraw.
+#if defined(BOARD_XIAO_EE05)
+constexpr unsigned long kScreenUpdateMs = 5UL * 60UL * 1000UL;
+#else
 constexpr unsigned long kScreenUpdateMs = 60UL * 1000UL;
+#endif
 
 // A full black-white-picture refresh this often clears any faint ghosting
 constexpr unsigned long kCleanRefreshMs = 60UL * 60UL * 1000UL;

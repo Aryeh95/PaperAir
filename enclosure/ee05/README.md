@@ -33,6 +33,14 @@
 - **REFRESH** (left button, `KEY2` / GPIO3): Short press forces a full screen refresh; hold 3 s to toggle the Wi-Fi setup hotspot.
 - **PAGE** (right button, `KEY3` / GPIO8): Switches between the Main screen and the 24-hour Trends page.
 
+## Regenerating the parts
+
+`build_enclosure.py` (CadQuery) writes `stl/` and `step/` next to itself. It needs Sensirion's
+`SEN6x_Example_Retainer.STEP`, which isn't in this repository: put it in `enclosure/ee05/ref/`
+(ignored by git) or set `PAPERAIR_REF_DIR` to its folder. `export_full_assembly.py` also reads the
+panel, SEN66, breakout, EE05 and insert models from the same folder, for a full assembly STEP
+that stays out of git.
+
 ## Flashing Firmware
 
 ```bash

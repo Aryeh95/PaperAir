@@ -13,11 +13,12 @@ import os
 import sys
 import cadquery as cq
 
-sys.path.insert(0, r"C:\Users\Aryeh\Documents\ee05 sen66\enclosure_design")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_enclosure as be
 
-REF_DIR = r"C:\Users\Aryeh\Documents\ee05 sen66"
-SCREEN_STEP = r"C:\Users\Aryeh\.gemini\antigravity\brain\6caf242e-0c43-4d19-8816-cb8131f676dc\.user_uploaded\media_1797175775255_30e2f50e.step"
+# The reference models (not in the repository; see build_enclosure.py)
+REF_DIR = be.REF_DIR
+SCREEN_STEP = os.path.join(REF_DIR, "EE05_4_26.step")   # Seeed's model of the EN05 4.26" kit
 OUT_STEP = os.path.join(be.OUT_DIR, "EE05_SEN66_SFA40_Full_Assembly.step")
 
 print("Building enclosure parts...")

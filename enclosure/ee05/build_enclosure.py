@@ -22,8 +22,11 @@ import math
 import os
 import cadquery as cq
 
-OUT_DIR = r"C:\Users\Aryeh\Documents\ee05 sen66\enclosure_design"
-SEN6X_RETAINER_STEP = r"C:\Users\Aryeh\Documents\ee05 sen66\SEN6x_Example_Retainer.STEP"
+# Outputs go next to this script (stl/, step/). The reference models it reads are not in the
+# repository: put them in ref/ next to this script, or point PAPERAIR_REF_DIR at their folder.
+OUT_DIR = os.path.dirname(os.path.abspath(__file__))
+REF_DIR = os.environ.get("PAPERAIR_REF_DIR", os.path.join(OUT_DIR, "ref"))
+SEN6X_RETAINER_STEP = os.path.join(REF_DIR, "SEN6x_Example_Retainer.STEP")   # Sensirion's example retainer
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # =============================================================================
