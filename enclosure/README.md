@@ -21,7 +21,7 @@ front is **Seeed's own frame from the kit**, unchanged. Everything behind it is 
 that carries on the frame's sides, so the two read as one body. Its underside is cut flat at 10°,
 so the case leans back on the desk without a stand or kickstand.
 
-![The EE05 case: front, back, the top with the two button plungers, and from below](render_ee05.png)
+![The EE05 case: front, the left side with the USB-C port, the top with two button plungers, and below with the other two and the switch](render_ee05.png)
 
 ![Inside, with the back cut away, and exploded](render_ee05_inside.png)
 
@@ -44,18 +44,23 @@ Overall: 119 × 85 mm, 40 mm deep (the frame 13 mm, the back 27 mm).
 - **The SEN6x breakout** presses onto four pegs in the middle of the back wall.
 - **The SFA40** lies face down in a shallow pocket at the upper left, over its own grille.
 - **The battery** is held against Seeed's support plate by three ribs, as Seeed's back plate held it.
+- **The EE05 board** moves from where Seeed puts it to the left wall, so the USB-C port is in the
+  left side. The panel's FPC reaches it through an extender. The board sits on four posts from
+  the back wall, held by four M2 self-tapping screws put in from the front through its own holes.
 - **Buttons.** The EE05 has four: two on the board's upper edge and two on its lower edge.
   - **The upper two** come out through the top of the case as two square plungers, just behind
     the seam. Each is a separate printed rod. It runs in a hole in the top wall and snaps into two
     slotted brackets on the back wall.
-  - **The lower two** are reached through 2.2 mm holes underneath, with a paper clip or a SIM tool.
+  - **The lower two** are short round plungers through the floor. They sit 0.5 mm below the
+    underside, so the desk never presses them. Tip the case back to use them.
   - Seeed's own back plate reaches all four from a box round the board, which this case doesn't
     have. Which button is KEY1, KEY2, KEY3 or RST still needs checking on a real board. The
     firmware should put the everyday functions on the top two.
-- **The slide switch** is reached through a slot underneath.
-- **USB-C** comes in through a 12.6 × 8.4 mm tunnel in the left side. The XIAO's port is 32 mm in
-  from the outside. So the plug's body must be slim enough for the tunnel for about 25 mm behind
-  its metal tip. Most USB-C cables are, but bulky angled or braided ones may not be.
+- **The slide switch** (it connects the battery) gets a printed cap on its lever. The cap's stem
+  comes out through a slot underneath. The cap's socket is open toward the front, so the lever
+  slides into it as the board goes in.
+- **USB-C** is in the left side, near the bottom. The port's face is 0.9 mm in from the outside,
+  in a 12.6 × 7.6 mm recess, so any USB-C cable fits.
 
 ### Parts
 
@@ -63,7 +68,9 @@ Overall: 119 × 85 mm, 40 mm deep (the frame 13 mm, the back 27 mm).
 |---|---|---|
 | `stl/ee05_back.stl` | On its back, as exported | No supports needed. PLA or PETG, 0.2 mm layers, 3 walls. |
 | `stl/ee05_retainer.stl` | Flat, as exported | 2 mm plate |
-| `stl/ee05_plunger.stl` | Flat, as exported | Print **two**. The top-button plungers. |
+| `stl/ee05_plunger_top.stl` | Flat, as exported | Print **two**. The top-button plungers. |
+| `stl/ee05_plunger_bottom.stl` | Collar down, as exported | Print **two**. The bottom-button plungers. |
+| `stl/ee05_switch_cap.stl` | As exported | The slide switch's cap. Its socket is 1.6 × 1.0 mm, so print it at 0.1–0.12 mm layers. |
 | `stl/ee05_gasket.stl` | Flat | 1.5 mm. Print in TPU, or use it as a template to cut 1.5 mm closed-cell foam. |
 | front frame | As Seeed supplies it | From the EN05 4.26 kit |
 
@@ -73,6 +80,8 @@ Overall: 119 × 85 mm, 40 mm deep (the frame 13 mm, the back 27 mm).
 |---|---|
 | 4 | M3 × 10 screw, back into the frame's corner posts. The posts have 2.5 mm holes, so use self-tapping screws. |
 | 3 | M3 × 8 self-tapping screw, retainer into its posts (2.6 mm holes) |
+| 4 | M2 × 6 self-tapping screw, EE05 board onto its posts (1.7 mm holes) |
+| 1 | FPC extender for the panel's cable, about 40 mm (the board is 31 mm left of and 7 mm above where Seeed puts it) |
 | 1 | Gasket, see Parts |
 | 4 | Small rubber feet (optional; Sensirion recommends them against fan vibration) |
 
@@ -82,15 +91,20 @@ the lean crosses them. That's expected.
 
 ### Assembly
 
-1. Fit the display, board and battery into Seeed's frame and support plate as Seeed intends.
-   Leave out Seeed's back plate and kickstand.
+1. Fit the display and battery into Seeed's frame and support plate as Seeed intends. Leave out
+   Seeed's back plate and kickstand. Don't fit the EE05 board to Seeed's posts.
 2. Press the breakout onto its pegs and the SFA40 into its pocket.
-3. Put in the two plungers. Push each one's top end out through its hole in the top wall from
+3. With the back on its back, drop the two bottom plungers into their holes in the floor, collar
+   inside. Put the switch cap's stem into its slot.
+4. Fit the EE05 board onto its four posts with the M2 screws. The switch lever goes into the
+   cap's socket, and the lower buttons sit over their plungers.
+5. Put in the two top plungers. Push each one's top end out through its hole in the top wall from
    inside. Then press it into the slots of the two brackets until it snaps in. The collar stays
    inside.
-4. Lay the gasket on the two collars and put the SEN66 in face down. Screw the retainer over it.
-5. Plug the SEN66's cable in, route the wires, and connect them to the XIAO (see below).
-6. Put the back on the frame. Its lip goes into the frame's rebate. Fit the four screws.
+6. Lay the gasket on the two collars and put the SEN66 in face down. Screw the retainer over it.
+7. Plug the SEN66's cable in, route the wires, and connect them to the XIAO (see below).
+8. Connect the panel's FPC to the board through the extender.
+9. Put the back on the frame. Its lip goes into the frame's rebate. Fit the four screws.
 
 ### Wiring
 
@@ -105,9 +119,12 @@ same pins the EE05's unfitted J2 connector uses.
 
 ### Measured, and worth checking
 
-- **The SEN66's connector.** Sensirion's drawing doesn't pin down where it sits along the
-  connector face (somewhere 15 to 31 mm from the inlet end). The retainer is open across that
-  whole stretch.
+- **The SEN66's connector** sits in a recess in its label face, about 15 to 25 mm from the inlet
+  end. The plug and its wires stay within the face, and the wires can leave along it. The
+  retainer is open across that whole stretch of the face, so the wires come out forward or to
+  the side.
+- **The slide switch's travel and the lever's position** were taken from Seeed's model. The cap's
+  slot allows 2 mm either way. Check it moves the switch both ways before closing the case.
 - Seeed's frame may differ between batches. The back fits into the frame's rebate with 0.15 mm
   clearance. Print the back's first few millimetres as a test if the fit matters.
 
