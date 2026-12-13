@@ -21,7 +21,7 @@ front is **Seeed's own frame from the kit**, unchanged. Everything behind it is 
 that carries on the frame's sides, so the two read as one body. Its underside is cut flat at 10°,
 so the case leans back on the desk without a stand or kickstand.
 
-![The EE05 case: front, back, right side, and from below](render_ee05.png)
+![The EE05 case: front, back, the top with the two button plungers, and from below](render_ee05.png)
 
 ![Inside, with the back cut away, and exploded](render_ee05_inside.png)
 
@@ -44,10 +44,18 @@ Overall: 119 × 85 mm, 40 mm deep (the frame 13 mm, the back 27 mm).
 - **The SEN6x breakout** presses onto four pegs in the middle of the back wall.
 - **The SFA40** lies face down in a shallow pocket at the upper left, over its own grille.
 - **The battery** is held against Seeed's support plate by three ribs, as Seeed's back plate held it.
-- **USB-C** comes in through a tunnel in the left side.
-- **The EE05's slide switch** is reached through a slot underneath. Its **two lower buttons** are
-  reached through pin holes underneath.
-  - The two buttons on the board's upper edge can't be reached.
+- **Buttons.** The EE05 has four: two on the board's upper edge and two on its lower edge.
+  - **The upper two** come out through the top of the case as two square plungers, just behind
+    the seam. Each is a separate printed rod. It runs in a hole in the top wall and snaps into two
+    slotted brackets on the back wall.
+  - **The lower two** are reached through 2.2 mm holes underneath, with a paper clip or a SIM tool.
+  - Seeed's own back plate reaches all four from a box round the board, which this case doesn't
+    have. Which button is KEY1, KEY2, KEY3 or RST still needs checking on a real board. The
+    firmware should put the everyday functions on the top two.
+- **The slide switch** is reached through a slot underneath.
+- **USB-C** comes in through a 12.6 × 8.4 mm tunnel in the left side. The XIAO's port is 32 mm in
+  from the outside. So the plug's body must be slim enough for the tunnel for about 25 mm behind
+  its metal tip. Most USB-C cables are, but bulky angled or braided ones may not be.
 
 ### Parts
 
@@ -55,6 +63,7 @@ Overall: 119 × 85 mm, 40 mm deep (the frame 13 mm, the back 27 mm).
 |---|---|---|
 | `stl/ee05_back.stl` | On its back, as exported | No supports needed. PLA or PETG, 0.2 mm layers, 3 walls. |
 | `stl/ee05_retainer.stl` | Flat, as exported | 2 mm plate |
+| `stl/ee05_plunger.stl` | Flat, as exported | Print **two**. The top-button plungers. |
 | `stl/ee05_gasket.stl` | Flat | 1.5 mm. Print in TPU, or use it as a template to cut 1.5 mm closed-cell foam. |
 | front frame | As Seeed supplies it | From the EN05 4.26 kit |
 
@@ -76,9 +85,12 @@ the lean crosses them. That's expected.
 1. Fit the display, board and battery into Seeed's frame and support plate as Seeed intends.
    Leave out Seeed's back plate and kickstand.
 2. Press the breakout onto its pegs and the SFA40 into its pocket.
-3. Lay the gasket on the two collars and put the SEN66 in face down. Screw the retainer over it.
-4. Plug the SEN66's cable in, route the wires, and connect them to the XIAO (see below).
-5. Put the back on the frame. Its lip goes into the frame's rebate. Fit the four screws.
+3. Put in the two plungers. Push each one's top end out through its hole in the top wall from
+   inside. Then press it into the slots of the two brackets until it snaps in. The collar stays
+   inside.
+4. Lay the gasket on the two collars and put the SEN66 in face down. Screw the retainer over it.
+5. Plug the SEN66's cable in, route the wires, and connect them to the XIAO (see below).
+6. Put the back on the frame. Its lip goes into the frame's rebate. Fit the four screws.
 
 ### Wiring
 

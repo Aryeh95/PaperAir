@@ -16,7 +16,8 @@ Inside, behind the frame:
   - SFA40: face down in a shallow pocket in the back wall, upper left, over its own grille.
   - Battery: held against Seeed's support plate by three ribs, as Seeed's back plate did.
   - USB-C: a tunnel through the left side to the XIAO's port.
-  - The EE05's slide switch: a slot underneath; its two lower buttons: pin holes underneath.
+  - The EE05's slide switch: a slot underneath; its two lower buttons: pin holes underneath; its
+    two upper buttons: two plungers out through the top, in slotted brackets on the back wall.
 The underside is a 2 mm wall along the cut for the lean. The four M3 screws go through the back
 into the frame's corner posts, in long counterbores; the two lower ones break through that wall
 underneath at their back end, where the cut crosses them.
@@ -25,6 +26,7 @@ Parts:
   ee05_back.stl        printed on its back, as exported, without supports
   ee05_retainer.stl    the SEN66's retainer plate: flat, three M3 x 8 screws (self-tapping into
                        2.6 mm holes)
+  ee05_plunger.stl     a top-button plunger: print two
   ee05_gasket.stl      the gasket's outline, 1.5 mm: print in TPU, or use it as a template to cut
                        closed-cell foam
 
@@ -63,6 +65,8 @@ USB = (-31.4, -25.95, -53.5)         # the XIAO's USB-C: its face (X), centre Y 
 SWITCH = (-3.0, 4.8, -52.7, -50.7)   # the slide switch's lever: x0, x1, z0, z1 (it points down)
 BUTTONS_LOW = [8.75, 14.55]          # X of the two buttons on the board's lower edge (they point down)
 BUTTON_Z = -51.95
+BUTTONS_UP = [8.15, 14.25]          # X of the two on its upper edge (they point up); Seeed's back
+BUTTON_UP_Y = -12.6                  # plate reached them from a box round the board, which this one has not
 BATTERY = (-34.0, 28.5, -0.3, 40.2, -46.4)   # x0, x1, y0, y1, back face
 
 # --- The back ---
@@ -112,6 +116,14 @@ SFA_RECESS = 0.6
 
 # --- USB-C plug: overmould up to 12.4 x 8 ---
 USB_W, USB_H = 12.6, 8.4
+
+# --- Plungers: square rods from the upper buttons out through the top of the case ---
+PL = 3.0                             # the rod's section
+PL_CLR = 0.2                         # per side, in its guides
+PL_PROUD = 1.0                       # how far it stands out of the top
+PL_GAP = 0.2                         # to the button at rest
+PL_GUIDES = [(-11.5, -9.5), (11.0, 13.5)]   # the two brackets on the back wall (Y), clear of the breakout
+PL_LIP = 0.3                         # the snap lips at the front of each guide's slot
 
 
 # ---------------------------------------------------------------------------------------------
@@ -242,7 +254,18 @@ def back():
     # Underneath: the slide switch's slot and the two buttons' pin holes
     s -= box(SWITCH[0] - 1.0, SWITCH[1] + 1.0, F_Y0 - 5, F_Y0 + 4, SWITCH[2] - 0.2, SWITCH[3] + 0.2)
     for bx in BUTTONS_LOW:
-        s -= Manifold.cylinder(10, 0.9, circular_segments=SEG).rotate([-90, 0, 0]).translate([bx, F_Y0 - 5, BUTTON_Z])
+        s -= Manifold.cylinder(10, 1.1, circular_segments=SEG).rotate([-90, 0, 0]).translate([bx, F_Y0 - 5, BUTTON_Z])
+    # The upper buttons: two plungers out through the top. Each runs in a square hole in the top
+    # wall and two brackets on the back wall, whose slots open forward so the rod snaps in.
+    h = PL / 2 + PL_CLR
+    for bx in BUTTONS_UP:
+        s -= box(bx - h, bx + h, F_Y1 - WALL - 1, F_Y1 + 1, BUTTON_Z - h, BUTTON_Z + h)
+    zf = BUTTON_Z + h + 1.2                        # the brackets' front face
+    for (y0, y1) in PL_GUIDES:
+        s += box(min(BUTTONS_UP) - h - 1.6, max(BUTTONS_UP) + h + 1.6, y0, y1, BACK_IN - 0.01, zf)
+        for bx in BUTTONS_UP:
+            s -= box(bx - h, bx + h, y0 - 1, y1 + 1, BUTTON_Z - h, BUTTON_Z + h)
+            s -= box(bx - h + PL_LIP, bx + h - PL_LIP, y0 - 1, y1 + 1, BUTTON_Z, zf + 1)
     # Lean: cut level with the desk
     s = s ^ desk_keep()
     return s
@@ -275,6 +298,15 @@ def gasket():
     return prism(g, 0, 1.5)
 
 
+def plunger(bx=0.0):
+    """One rod, where it sits over the button at X = bx: from just above the button to PL_PROUD out
+    of the top, with a collar inside the top wall that stops it falling out."""
+    y0, y1 = BUTTON_UP_Y + PL_GAP, F_Y1 + PL_PROUD
+    rod = box(bx - PL / 2, bx + PL / 2, y0, y1, BUTTON_Z - PL / 2, BUTTON_Z + PL / 2)
+    yc = F_Y1 - WALL - 0.4                          # 0.4 of travel before the collar meets the wall
+    return rod + box(bx - 2.5, bx + 2.5, yc - 2.0, yc, BUTTON_Z - PL / 2, BUTTON_Z + PL / 2)
+
+
 def on_bed(m):
     lo = np.asarray(m.bounding_box()[:3])
     return m.translate([0, 0, -lo[2]])
@@ -295,9 +327,11 @@ def main():
     to_trimesh(on_bed(b.rotate([180, 0, 0]))).export(os.path.join(args.out, "ee05_back.stl"))
     to_trimesh(on_bed(retainer())).export(os.path.join(args.out, "ee05_retainer.stl"))
     to_trimesh(gasket()).export(os.path.join(args.out, "ee05_gasket.stl"))
+    to_trimesh(on_bed(plunger())).export(os.path.join(args.out, "ee05_plunger.stl"))   # print two
     # The parts where they sit, for checking and pictures
     to_trimesh(b).export(os.path.join(args.out, "_ee05_back_in_place.stl"))
     to_trimesh(retainer()).export(os.path.join(args.out, "_ee05_retainer_in_place.stl"))
+    to_trimesh(plunger(BUTTONS_UP[0]) + plunger(BUTTONS_UP[1])).export(os.path.join(args.out, "_ee05_plungers_in_place.stl"))
     print("back", b.volume(), "genus", b.genus())
 
 
