@@ -461,7 +461,7 @@ def build_rear_housing():
             cq.Workplane("XZ")
             .workplane(offset=-WORLD_H - 2.0)
             .center(btn_x, EE05_BTN_Z)
-            .circle(2.25)
+            .circle(2.15)   # Ø4.30 mm snug guide hole for Ø4.10 mm plunger shaft (0.10 mm radial clearance)
             .extrude(10.0)
         )
         body = body.cut(btn_hole)
