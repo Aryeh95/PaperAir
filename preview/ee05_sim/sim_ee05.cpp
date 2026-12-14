@@ -48,24 +48,22 @@ void fill_history(air::History &h, const Day &day) {
   for (int age = air::History::kSlots - 1; age >= 0; age--) h.push_for_preview(sample(day, age / 12.0f));
 }
 
-// Exact same 9-tone calibrated LUT as src/epd_ee05.cpp (levels 0=K, 1=DG, 2=LG, 3=W)
-struct Tone { float lstar; uint8_t even_lvl, odd_lvl; };
-constexpr Tone kTones[] = {
-    {15.6f, 0, 0}, {39.1f, 0, 1}, {46.9f, 0, 2}, {69.1f, 1, 1},
-    {74.3f, 1, 2}, {81.3f, 2, 2}, {89.3f, 1, 3}, {92.6f, 2, 3}, {100.0f, 3, 3},
-};
+// Exact same high-contrast LUT as src/epd_ee05.cpp (levels 0=K, 1=DG, 2=LG, 3=W)
 struct Lut { uint8_t even_lvl, odd_lvl; } g_lut[256];
 
 void init_lut() {
   for (int v = 0; v < 256; v++) {
-    const float target = 15.6f + (v / 255.0f) * (100.0f - 15.6f);
-    int best = 0;
-    float best_err = std::fabs(target - kTones[0].lstar);
-    for (int i = 1; i < 9; i++) {
-      const float err = std::fabs(target - kTones[i].lstar);
-      if (err < best_err) { best_err = err; best = i; }
+    if (v <= 130) {
+      g_lut[v] = {0, 0};
+    } else if (v <= 168) {
+      g_lut[v] = {0, 1};
+    } else if (v <= 210) {
+      g_lut[v] = {1, 1};
+    } else if (v <= 236) {
+      g_lut[v] = {2, 2};
+    } else {
+      g_lut[v] = {3, 3};
     }
-    g_lut[v] = {kTones[best].even_lvl, kTones[best].odd_lvl};
   }
 }
 
