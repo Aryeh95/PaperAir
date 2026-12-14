@@ -79,7 +79,7 @@ MAIN_M3_PTS = [
 PANEL_W = 105.88
 PANEL_H = 62.00
 PANEL_T = 1.10
-PANEL_TOL = 0.45       # per-side clearance -> +0.90 total
+PANEL_TOL = 0.15       # snug per-side clearance (+0.30 mm total) -> zero play
 PANEL_POCKET_W = PANEL_W + 2 * PANEL_TOL
 PANEL_POCKET_H = PANEL_H + 2 * PANEL_TOL
 PANEL_POCKET_D = 1.45
@@ -522,7 +522,7 @@ def build_front_bezel():
     )
     bezel = bezel.cut(win_back).cut(win_bevel)
 
-    # Recessed ePaper panel pocket on back of front face
+    # Recessed ePaper panel pocket on back of front face (snug +0.15 mm/side)
     panel_pocket = (
         cq.Workplane("XY")
         .workplane(offset=TOTAL_D - FRONT_WALL_T - 2.0)
@@ -531,6 +531,18 @@ def build_front_bezel():
         .extrude(2.0)
     )
     bezel = bezel.cut(panel_pocket)
+
+    # Rounded corner relief pockets (Ø2.4 mm dogbones) so sharp 90° glass corners never snag or stress
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            relief = (
+                cq.Workplane("XY")
+                .workplane(offset=TOTAL_D - FRONT_WALL_T - 2.0)
+                .center(PANEL_CX + sx * PANEL_POCKET_W / 2.0, PANEL_CY + sy * PANEL_POCKET_H / 2.0)
+                .circle(1.2)
+                .extrude(2.0)
+            )
+            bezel = bezel.cut(relief)
 
     # FPC ribbon relief notch on +X edge of panel pocket
     fpc_notch = (
