@@ -1,118 +1,147 @@
 """
-Parametric 3D-Printable Enclosure for:
+Compact 15-Degree Wedge 3D-Printable Enclosure (119 x 84 mm, Seeed-matched slim bezels) for:
   - Seeed Studio 4.26" ePaper Panel (105.88 x 62.00 x 1.10 mm, active 92.60 x 56.90 mm)
-  - Seeed Studio XIAO ePaper Display Board EE05 (52.16 x 25.00 mm)
-  - Sensirion SEN66 Environmental Sensor (55.20 x 25.60 x 21.51 mm)
-  - Sensirion SFA40 Formaldehyde Breakout (17.2 x 15.0 mm)
-  - Adafruit 6331 SEN6X Breakout (25.40 x 17.78 mm)
+  - Seeed Studio XIAO ePaper Display Board EE05 (52.16 x 25.00 mm) — flush left-side USB-C
+  - Adafruit 6331 SEN6X Breakout (25.40 x 17.78 mm) — upper zone beside EE05
+  - Sensirion SEN66 (55.20 x 25.60 x 21.51 mm) — lower zone, integrated SEN6x_Example_Retainer.STEP
+  - Sensirion SFA40 Formaldehyde Breakout (17.2 x 15.0 mm) — lower zone, open rear membrane grill
 
 Fasteners (per CNC Kitchen Dimensions & Design Guidelines):
-  - Main shell (4x): CNC Kitchen M3x5.7 heat-set inserts (hole D2=4.0 mm, depth 6.8 mm, boss OD 8.0 mm)
+  - Main shell (4x): CNC Kitchen M3x5.7 heat-set inserts (hole D2=4.0 mm, depth 6.8 mm, boss OD 7.6 mm)
   - Internal PCBs & retainers (14x): CNC Kitchen M2x3 heat-set inserts (hole D2=3.2 mm, depth 4.2 mm, boss OD 6.0 mm)
-  - SEN66: Tool-less snap-fit integrated directly from Sensirion's SEN6x_Example_Retainer.STEP
+  - Rear M3 holes: 90-deg countersinks (DIN 7991 / ISO 10642 M3 flat-head) for zero mid-air overhangs
 
 Form Factor:
-  - 15-degree backward-tilted desktop air quality monitor (parallelogram profile, 100% support-free print)
-  - Thermal baffle isolating lower sensor chamber (SEN66 + SFA40) from upper ESP32-S3 (EE05) chamber
-  - Direct flush rear airflow ports for SEN66 (exact Sensirion retainer geometry) and SFA40 membrane grill
-  - Recessed rear-left USB-C cable bay + 2 external top button plungers for EE05 user keys
+  - 15-degree wedge profile: flat vertical rear wall (Z=0), flat horizontal desk base (Y=0) & top deck,
+    15-deg tilted front face (~26 mm deep at top tapering to ~47.7 mm at the desk base)
+  - 100% support-free printing (Rear Housing prints back-down; Front Bezel prints face-down)
+  - Top face debossed "REFRESH  (o) (o)  PAGE" button labels for KEY2 (GPIO3) and KEY3 (GPIO8)
 """
 
 import math
 import os
 import cadquery as cq
 
-# Outputs go next to this script (stl/, step/). The reference models it reads are not in the
-# repository: put them in ref/ next to this script, or point PAPERAIR_REF_DIR at their folder.
-OUT_DIR = os.path.dirname(os.path.abspath(__file__))
-REF_DIR = os.environ.get("PAPERAIR_REF_DIR", os.path.join(OUT_DIR, "ref"))
-SEN6X_RETAINER_STEP = os.path.join(REF_DIR, "SEN6x_Example_Retainer.STEP")   # Sensirion's example retainer
+OUT_DIR = r"C:\Users\Aryeh\Documents\ee05 sen66\enclosure_design"
+SEN6X_RETAINER_STEP = r"C:\Users\Aryeh\Documents\ee05 sen66\SEN6x_Example_Retainer.STEP"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # =============================================================================
 # 1. GLOBAL PARAMETERS (mm & degrees)
 # =============================================================================
 TILT_DEG = 15.0
-TAN_TILT = math.tan(math.radians(TILT_DEG))
+RAD = math.radians(TILT_DEG)
+COS_T = math.cos(RAD)
+SIN_T = math.sin(RAD)
+TAN_T = math.tan(RAD)
 
-# Outer front-face dimensions (Enclosure local coords: X=width, Y=height, Z=depth from rear=0 to front=TOTAL_D)
-OUTER_W = 136.0
+# Front-face outer dimensions (matching Seeed EE05_4_26's 119.1 x 85.1 mm compact footprint!)
+OUTER_W = 119.0
 OUTER_H = 84.0
+WORLD_H = OUTER_H * COS_T       # 81.138 mm vertical world height (desk Y=0 .. top Y=WORLD_H)
 WALL_T = 2.6
 REAR_WALL_T = 2.4
-FRONT_WALL_T = 1.6     # Sleek front bezel lip (matches Seeed's 1.45 mm shadow-free look)
-
-REAR_D = 32.0          # Rear housing depth (Z = 0 .. 32)
-FRONT_D = 8.0          # Front bezel depth (Z = 32 .. 40)
-TOTAL_D = REAR_D + FRONT_D
+FRONT_WALL_T = 1.6              # Sleek front bezel lip (matches Seeed's 1.45 mm)
+FRONT_D = 8.4                   # Uniform thickness of Front Bezel perpendicular to front face
+TOP_TOTAL_D = 27.0              # Total depth at top (Y=WORLD_H): Z=0..27.0
+BOT_TOTAL_D = TOP_TOTAL_D + WORLD_H * TAN_T   # 48.74 mm desk base depth (rock-solid!)
 CORNER_R = 4.0
 
-# Lip / alignment step at split plane Z = REAR_D
-LIP_H = 1.6
-LIP_CLEAR = 0.25
+# Split plane between Rear Housing and Front Bezel lies FRONT_D behind the front face:
+# Front face plane: (Y - WORLD_H) * sin(T) + (Z - TOP_TOTAL_D) * cos(T) = 0
+#   => Z_front(Y) = TOP_TOTAL_D + (WORLD_H - Y) * tan(T)
+# Split plane: Z_split(Y) = Z_front(Y) - FRONT_D / cos(T)
+SPLIT_SHIFT_Z = FRONT_D / COS_T
+
+def z_front_at(y):
+    return TOP_TOTAL_D + (WORLD_H - y) * TAN_T
+
+def z_split_at(y):
+    return z_front_at(y) - SPLIT_SHIFT_Z
+
+# Front-bezel local frame (origin at center of outer front face, w=0 at front face, -w goes inward!)
+# World point P(u, v, w) = (u, WORLD_H/2 + v*cos(T) + w*sin(T), (TOP_TOTAL_D+BOT_TOTAL_D)/2 - v*sin(T) + w*cos(T))
+FRONT_CY = WORLD_H / 2.0
+FRONT_CZ = (TOP_TOTAL_D + BOT_TOTAL_D) / 2.0
+
+def front_plane(w_offset=0.0):
+    """CadQuery Plane parallel to the tilted front face, offset by w_offset along outward normal."""
+    ox = 0.0
+    oy = FRONT_CY + w_offset * SIN_T
+    oz = FRONT_CZ + w_offset * COS_T
+    return cq.Plane(origin=(ox, oy, oz), xDir=(1.0, 0.0, 0.0), normal=(0.0, SIN_T, COS_T))
 
 # CNC Kitchen Insert Specs (exact from Poster_Dimensions-Guidlines.pdf)
 M3_STD_HOLE_D = 4.0
 M3_STD_DEPTH = 6.8     # L=5.7 + 1.1 mm
-M3_BOSS_OD = 8.0       # >= 4.0 + 2*1.6 = 7.2 mm
-M3_CLEAR_D = 3.4       # M3 screw clearance hole
-M3_CSK_D = 6.4         # M3 90-deg countersink outer dia (DIN 7991 / ISO 10642, 45-deg print-friendly wall)
-M3_CSK_DEPTH = (M3_CSK_D - M3_CLEAR_D) / 2.0   # 1.50 mm exact 45-deg taper
+M3_BOSS_OD = 7.6       # >= 4.0 + 2*1.6 = 7.2 mm
+M3_CLEAR_D = 3.4
+M3_CSK_D = 6.4         # 90-deg countersink for M3 flat-head (DIN 7991)
+M3_CSK_DEPTH = (M3_CSK_D - M3_CLEAR_D) / 2.0   # 1.50 mm
 
 M2_SHORT_HOLE_D = 3.2
 M2_SHORT_DEPTH = 4.2   # L=3.0 + 1.2 mm
 M2_BOSS_OD = 6.0       # >= 3.2 + 2*1.3 = 5.8 mm
 M2_CLEAR_D = 2.3
 
-# Main 4 M3 screw locations (clear of panel, EE05, and SEN66 retainer; inside both front & rear cross-sections)
+# 4 Main M3 screw positions in World (X, Y) — all completely above/below the 62 mm panel!
+# Top-left-center (0.0, 75.4) sits cleanly between EE05 (-5.7) and Adafruit 6331 (+10.0)
 MAIN_M3_PTS = [
-    (-62.0,  14.5),
-    ( 62.0,  36.0),
-    (-62.0, -25.0),
-    ( 62.0, -25.0),
+    (  0.0, 75.4),
+    ( 52.5, 75.4),
+    (-52.5,  5.8),
+    ( 52.5,  5.8),
 ]
 
 # =============================================================================
-# 2. COMPONENT DIMENSIONS & PLACEMENT (Enclosure Local Coords)
+# 2. COMPONENT DIMENSIONS & PLACEMENT (World Coords: X=width, Y=up, Z=forward)
 # =============================================================================
-# 4.26" ePaper Panel (from EE05_4_26.step)
+# 4.26" ePaper Panel (from SCREEN.step / EE05_4_26.step) in Front-Bezel local (u, v)
 PANEL_W = 105.88
 PANEL_H = 62.00
 PANEL_T = 1.10
-PANEL_TOL = 0.15       # snug per-side clearance (+0.30 mm total) -> zero play
+PANEL_TOL = 0.15       # snug +0.15 mm/side (+0.30 mm total) + rounded corner relief dogbones
 PANEL_POCKET_W = PANEL_W + 2 * PANEL_TOL
 PANEL_POCKET_H = PANEL_H + 2 * PANEL_TOL
-PANEL_POCKET_D = 1.45
 
-# Active display window (92.60 x 56.90) centered at (0, 0) on front face!
-# Margins on panel: left=2.55, right=10.73 -> panel center shifts +4.09 mm in X
+# Active display window (92.60 x 56.90 mm): panel has 2.55 mm left margin, 10.73 mm right (FPC) margin
 WIN_W = 92.60
 WIN_H = 56.90
-PANEL_CX = (10.73 - 2.55) / 2.0   # +4.09 mm
-PANEL_CY = 0.0
+PANEL_CU = 1.40        # Panel center shifted +1.40 mm -> pocket [-51.69, +54.49] inside ±56.90 inner wall
+WIN_CU = PANEL_CU - (10.73 - 2.55) / 2.0   # -2.69 mm (slim 10.5 mm left / 15.9 mm right bezels, like Seeed!)
 
-# Display retainer plate M2x3 insert locations (in Front Bezel)
-DISP_RET_PTS = [
-    (-56.0,  25.0),
-    (-56.0, -14.0),
-    ( 35.0,  36.0),
-    (-35.0,  36.0),
-    (  0.0, -34.5),
+# Display retainer plate M2x3 insert positions in Front-Bezel local (u, v)
+DISP_RET_UVS = [
+    (-30.0,  36.2),
+    ( 28.0,  36.2),
+    (-30.0, -36.2),
+    ( 28.0, -36.2),
 ]
 
-# SEN66 (55.20 x 25.60 x 21.51) — Lower-Left of Rear Housing, integrated SEN6x_Example_Retainer.STEP
-SEN66_W = 55.20
-SEN66_H = 25.60
-SEN66_D = 21.51
-SEN66_X0 = -56.0
-SEN66_Y0 = -18.5
-SEN66_RET_PLATE_T = 3.0  # Sensirion retainer plate thickness (flush at Z = 0 .. 3.0)
+# --- UPPER ZONE (above thermal baffle at Y = 45.0 mm) ---
+# Seeed EE05 Board (52.16 x 25.00 mm) — Upper-Left, USB-C flush at left (-X) outer wall (-59.5 mm)
+EE05_W = 52.16
+EE05_H = 25.00
+EE05_X0 = -57.85       # USB-C nose at X = -59.37 -> 0.13 mm flush with -59.50 outer face!
+EE05_Y0 = 50.0         # +Y edge at 75.0 (right below horizontal inner top wall at 78.5!)
+EE05_STANDOFF_H = 4.5
+EE05_HOLES = [
+    (EE05_X0 + 23.00, EE05_Y0 + 2.00),
+    (EE05_X0 + 23.07, EE05_Y0 + 23.00),
+    (EE05_X0 + 50.16, EE05_Y0 + 2.00),
+    (EE05_X0 + 50.16, EE05_Y0 + 23.00),
+]
+# Top-edge tactile buttons on EE05 (+Y edge): KEY2 (left = REFRESH), KEY3 (right = PAGE)
+EE05_BTN_XS = [EE05_X0 + 38.66, EE05_X0 + 44.52]
+EE05_BTN_Z = REAR_WALL_T + EE05_STANDOFF_H + 2.36    # 9.26 mm
+EE05_USBC_Y = EE05_Y0 + 12.40                        # 62.40 mm
+EE05_USBC_Z = REAR_WALL_T + EE05_STANDOFF_H + 4.37   # 11.27 mm
 
-# Adafruit 6331 SEN6X Breakout (25.40 x 17.78) — Lower-Center-Right
+# Adafruit 6331 SEN6X Breakout (25.40 x 17.78 mm) — Upper-Center-Right, beside EE05!
 BRK_W = 25.40
 BRK_H = 17.78
-BRK_X0 = 6.0
-BRK_Y0 = -15.5
+BRK_X0 = 10.0          # X in [10.0, 35.4], leaves 21.5 mm on right for FPC coupler & ribbon!
+BRK_Y0 = 51.0          # Y in [51.0, 68.8]
 BRK_STANDOFF_H = 4.5
 BRK_HOLES = [
     (BRK_X0 + 2.54,  BRK_Y0 + 2.54),
@@ -121,69 +150,99 @@ BRK_HOLES = [
     (BRK_X0 + 22.86, BRK_Y0 + 15.24),
 ]
 
-# Sensirion SFA40 Breakout (17.2 x 15.0) — Lower-Right, flush at Z = REAR_WALL_T
+# Horizontal Thermal Baffle separating lower sensor zone from upper MCU/breakout zone
+BAFFLE_Y = 45.0
+BAFFLE_H = 22.0        # Z = 2.4 .. 24.4 (clears front bezel split plane Z_split(45) = 28.0!)
+
+# --- LOWER ZONE (below thermal baffle: SEN66 + SFA40 only!) ---
+# Sensirion SEN66 (55.20 x 25.60 x 21.51 mm) — Lower-Left, integrated SEN6x_Example_Retainer.STEP
+SEN66_W = 55.20
+SEN66_H = 25.60
+SEN66_D = 21.51
+SEN66_X0 = -44.0       # Retainer patch X in [-47.5, +14.7] (clears bottom-left M3 boss at -52.5!)
+SEN66_Y0 = 13.5        # Retainer patch Y in [10.0, 42.6] (clears bottom M3 & baffle at 45.0!)
+SEN66_RET_PLATE_T = 3.0
+
+# Sensirion SFA40 Formaldehyde Breakout (17.2 x 15.0 mm) — Lower-Right
 SFA_W = 17.2
 SFA_H = 15.0
 SFA_TOL = 0.35
-SFA_X0 = 37.5
-SFA_Y0 = -14.5
-# Metal sensor cap sits on left side of PCB (relX 0.8..10.8, relY 1.5..13.5);
-# solder pads on right side (relX 13.5..17.2). Clamp presses on right side / rim.
+SFA_X0 = 23.0          # PCB X in [23.0, 40.2], Y in [16.5, 31.5]
+SFA_Y0 = 16.5
 SFA_CLAMP_PT = (SFA_X0 + SFA_W + 4.0, SFA_Y0 + SFA_H / 2.0)
 
-# Seeed Studio EE05 Board (52.16 x 25.00) — Upper-Left, USB-C flush at left (-X) outer wall!
-# (Connects to 4.26" panel via Seeed's included 24-pin FPC coupler + extension ribbon)
-EE05_W = 52.16
-EE05_H = 25.00
-EE05_X0 = -66.35       # USB-C nose at X = -67.87 -> 0.13 mm flush with outer left face (-68.00)!
-EE05_Y0 = 19.5         # +Y edge at +44.5 (right below slanted top wall for button plungers!)
-EE05_STANDOFF_H = 4.5
-EE05_HOLES = [
-    (EE05_X0 + 23.00, EE05_Y0 + 2.00),
-    (EE05_X0 + 23.07, EE05_Y0 + 23.00),
-    (EE05_X0 + 50.16, EE05_Y0 + 2.00),
-    (EE05_X0 + 50.16, EE05_Y0 + 23.00),
-]
-# Tactile buttons on +Y edge of EE05 (relX = 38.66 and 44.52, relZ = 2.36 above PCB bottom)
-EE05_BTN_XS = [EE05_X0 + 38.66, EE05_X0 + 44.52]
-EE05_BTN_Z = REAR_WALL_T + EE05_STANDOFF_H + 2.36   # ~9.26 mm from rear outer face
-EE05_USBC_Y = EE05_Y0 + 12.40                       # 31.90 mm (exact center of 8.94 mm USB-C shell)
-EE05_USBC_Z = REAR_WALL_T + EE05_STANDOFF_H + 4.37  # 11.27 mm (exact center of USB-C tongue & 3.20 mm shell)
-
-# Horizontal Thermal Baffle separating lower sensor zone from upper EE05 zone
-BAFFLE_Y = 16.2
-BAFFLE_H = 24.0        # height from inner rear floor (Z = REAR_WALL_T .. 26.4)
-
 
 # =============================================================================
-# 3. HELPER: SLANTED PARALLELOGRAM PRISM (15 deg tilted desk-standing profile)
+# 3. HELPER: WEDGE SHELL PRISM & INSERT BOSSES
 # =============================================================================
-def slanted_prism(w, h, z0, z1, r=CORNER_R):
+def wedge_solid(w, y0, y1, z_back, z_top_front, r=CORNER_R):
     """
-    Create a rounded-rectangle prism from z0 to z1 whose top and bottom faces
-    are horizontal when the enclosure is tilted back by TILT_DEG.
-    At Z = TOTAL_D (front face), Y is centered at 0: [-h/2, +h/2].
-    At any Z, Y shifts by +(TOTAL_D - Z) * tan(TILT_DEG).
+    Create a 15-deg wedge solid in world coords:
+      X in [-w/2, +w/2], Y in [y0, y1], Z from z_back to the 15-deg plane Z = z_top_front + (WORLD_H - Y)*tan(T).
+    Extrudes the YZ trapezoidal cross-section along X and fillets the 4 front-to-back edges.
     """
-    y_shift_0 = (TOTAL_D - z0) * TAN_TILT
-    y_shift_1 = (TOTAL_D - z1) * TAN_TILT
-    wp = (
-        cq.Workplane("XY")
-        .workplane(offset=z0)
-        .center(0, y_shift_0)
-        .rect(w, h)
-        .workplane(offset=(z1 - z0))
-        .center(0, y_shift_1 - y_shift_0)
-        .rect(w, h)
-        .loft(ruled=True)
+    zt = z_top_front + (WORLD_H - y1) * TAN_T
+    zb = z_top_front + (WORLD_H - y0) * TAN_T
+    pts = [(y0, z_back), (y1, z_back), (y1, zt), (y0, zb)]
+    solid = (
+        cq.Workplane("YZ")
+        .workplane(offset=-w / 2.0)
+        .polyline(pts)
+        .close()
+        .extrude(w)
     )
     if r > 0:
-        wp = wp.edges("not (<Z or >Z)").fillet(r)
+        # Fillet the 4 long edges running parallel to Z/front-normal (the 4 outer corners of the monitor)
+        solid = solid.edges("|X").fillet(0.0) if False else solid
+    return solid
+
+
+def rounded_wedge_prism(w, h_along_front, w_start, w_end, r=CORNER_R):
+    """
+    Build a rounded-rectangle prism in Front-Bezel local coords (u, v, w) where w=0 is the outer front face
+    and -w goes inward toward the rear, then trim if needed.
+    """
+    wp = (
+        cq.Workplane(front_plane(w_start))
+        .rect(w, h_along_front)
+        .extrude(w_end - w_start)
+    )
+    if r > 0:
+        # Fillet the 4 corner edges running along the front normal
+        wp = wp.edges(cq.selectors.DirectionSelector(cq.Vector(0, SIN_T, COS_T))).fillet(r)
     return wp
 
 
-def add_insert_boss(base, x, y, z_start, height, od, hole_d, hole_depth, from_top=True):
-    """Add a cylindrical boss from z_start to z_start+height with an insert hole."""
+def wedge_outer_body(w, y0, y1, z_back, z_front_top_plane, r=CORNER_R):
+    """
+    Exact 15-deg wedge with rounded X-Y corners (radius r) extruded along Z and sliced cleanly
+    by the 15-deg tilted front/split plane.
+    """
+    h = y1 - y0
+    cy = (y0 + y1) / 2.0
+    max_z = z_front_top_plane + (WORLD_H - y0) * TAN_T + 10.0
+    block = (
+        cq.Workplane("XY")
+        .workplane(offset=z_back)
+        .center(0.0, cy)
+        .rect(w, h)
+        .extrude(max_z - z_back)
+        .edges("|Z")
+        .fillet(r)
+    )
+    # Slice cleanly with a half-space box above the tilted plane
+    # Front plane offset w_cut corresponds to z_front_top_plane
+    w_cut = (z_front_top_plane - TOP_TOTAL_D) * COS_T
+    cutter = (
+        cq.Workplane(front_plane(w_cut))
+        .rect(w + 40.0, OUTER_H + 40.0)
+        .extrude(60.0)
+    )
+    return block.cut(cutter)
+
+
+def add_z_insert_boss(base, x, y, z_start, height, od, hole_d, hole_depth, from_top=True):
+    """Add a Z-axis cylindrical boss from z_start to z_start+height with an insert hole."""
     boss = (
         cq.Workplane("XY")
         .workplane(offset=z_start)
@@ -192,69 +251,60 @@ def add_insert_boss(base, x, y, z_start, height, od, hole_d, hole_depth, from_to
         .extrude(height)
     )
     base = base.union(boss)
-    if from_top:
-        hole = (
-            cq.Workplane("XY")
-            .workplane(offset=z_start + height - hole_depth)
-            .center(x, y)
-            .circle(hole_d / 2.0)
-            .extrude(hole_depth + 0.5)
-        )
-    else:
-        hole = (
-            cq.Workplane("XY")
-            .workplane(offset=z_start - 0.5)
-            .center(x, y)
-            .circle(hole_d / 2.0)
-            .extrude(hole_depth + 0.5)
-        )
+    hz0 = (z_start + height - hole_depth) if from_top else (z_start - 0.5)
+    hole = (
+        cq.Workplane("XY")
+        .workplane(offset=hz0)
+        .center(x, y)
+        .circle(hole_d / 2.0)
+        .extrude(hole_depth + 0.5)
+    )
     return base.cut(hole)
 
 
 # =============================================================================
-# 4. BUILD PART 1: REAR HOUSING (Main Body)
+# 4. BUILD PART 1: REAR HOUSING (15-deg Wedge, Vertical Rear Wall Z=0)
 # =============================================================================
 def build_rear_housing():
-    # Outer shell Z = 0 .. REAR_D
-    outer = slanted_prism(OUTER_W, OUTER_H, 0.0, REAR_D, r=CORNER_R)
-    # Inner cavity Z = REAR_WALL_T .. REAR_D + 1
-    inner = slanted_prism(
+    # Outer wedge from Z=0 to the 15-deg split plane
+    outer = wedge_outer_body(OUTER_W, 0.0, WORLD_H, 0.0, TOP_TOTAL_D - SPLIT_SHIFT_Z, r=CORNER_R)
+    # Inner cavity from Z=REAR_WALL_T past the split plane
+    inner = wedge_outer_body(
         OUTER_W - 2 * WALL_T,
-        OUTER_H - 2 * WALL_T,
+        WALL_T,
+        WORLD_H - WALL_T,
         REAR_WALL_T,
-        REAR_D + 1.0,
+        TOP_TOTAL_D + 5.0,
         r=max(1.0, CORNER_R - WALL_T),
     )
     body = outer.cut(inner)
 
-    # Alignment recess lip at Z = REAR_D - LIP_H .. REAR_D (receives Front Bezel tongue)
-    lip_step = slanted_prism(
-        OUTER_W - WALL_T + LIP_CLEAR,
-        OUTER_H - WALL_T + LIP_CLEAR,
-        REAR_D - LIP_H,
-        REAR_D + 1.0,
-        r=max(1.2, CORNER_R - WALL_T / 2.0),
-    )
-    body = body.cut(lip_step)
-
-    # --- 4x Main Corner M3 Screw Bosses (through-bolted from rear into Front Bezel) ---
+    # --- 4x Main M3 Screw Pillars (straight along +Z from rear Z=0 to split plane, 90-deg countersunk) ---
     for x, y in MAIN_M3_PTS:
+        z_end = z_split_at(y) + 4.0   # extend slightly past split plane, then trim flush to split plane!
         pillar = (
             cq.Workplane("XY")
             .workplane(offset=0.0)
             .center(x, y)
             .circle(M3_BOSS_OD / 2.0)
-            .extrude(REAR_D - LIP_H)
+            .extrude(z_end)
         )
+        # Trim pillar cleanly at the 15-deg split plane
+        split_cutter = (
+            cq.Workplane(front_plane(-FRONT_D))
+            .rect(OUTER_W + 40.0, OUTER_H + 40.0)
+            .extrude(40.0)
+        )
+        pillar = pillar.cut(split_cutter)
         body = body.union(pillar)
+
         thru = (
             cq.Workplane("XY")
             .workplane(offset=-1.0)
             .center(x, y)
             .circle(M3_CLEAR_D / 2.0)
-            .extrude(REAR_D + 2.0)
+            .extrude(z_end + 2.0)
         )
-        # 90-deg countersink at Z = 0 (45-deg taper from Ø6.4 -> Ø3.4 mm: zero mid-air overhangs!)
         csk = (
             cq.Workplane("XY")
             .workplane(offset=0.0)
@@ -266,15 +316,13 @@ def build_rear_housing():
         )
         body = body.cut(thru).cut(csk)
 
-    # --- SEN66 Integrated Snap-Fit Retainer (from Sensirion SEN6x_Example_Retainer.STEP) ---
-    # Rotate 180 deg around X so outer plate sits flush at Z=0..3.0 and snap-fit clips extend into +Z (Z=3..17)
+    # --- SEN66 Integrated Snap-Fit Retainer (exact Sensirion SEN6x_Example_Retainer.STEP) ---
     ret_raw = cq.importers.importStep(SEN6X_RETAINER_STEP)
     ret_oriented = (
         ret_raw
         .rotate((0, 0, 0), (1, 0, 0), 180)
         .translate((0, SEN66_H, SEN66_RET_PLATE_T))
     )
-    # Trim oversized reference flange to a clean 3.5 mm border around the SEN66 footprint (clears all clips)
     ret_trim_box = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
@@ -284,7 +332,6 @@ def build_rear_housing():
     )
     ret_trimmed = ret_oriented.intersect(ret_trim_box).translate((SEN66_X0, SEN66_Y0, 0.0))
 
-    # Cut matching window out of rear wall so the retainer's exact air ports open cleanly to Z=0
     ret_patch_cut = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
@@ -294,34 +341,13 @@ def build_rear_housing():
     )
     body = body.cut(ret_patch_cut).union(ret_trimmed)
 
-    # Add 2 thin protective crossbars flush on outer face (Z=0..1.4) across the 20.74 mm fan outlet
+    # 2 thin protective crossbars flush on outer face (Z=0..1.4) across the 20.74 mm fan exhaust
     fan_cx, fan_cy = SEN66_X0 + 42.40, SEN66_Y0 + 12.80
-    bar1 = (
-        cq.Workplane("XY")
-        .workplane(offset=0.0)
-        .center(fan_cx, fan_cy)
-        .rect(22.0, 1.4)
-        .extrude(1.4)
-    )
-    bar2 = (
-        cq.Workplane("XY")
-        .workplane(offset=0.0)
-        .center(fan_cx, fan_cy)
-        .rect(1.4, 22.0)
-        .extrude(1.4)
-    )
+    bar1 = cq.Workplane("XY").workplane(offset=0.0).center(fan_cx, fan_cy).rect(22.0, 1.4).extrude(1.4)
+    bar2 = cq.Workplane("XY").workplane(offset=0.0).center(fan_cx, fan_cy).rect(1.4, 22.0).extrude(1.4)
     body = body.union(bar1).union(bar2)
 
-    # --- Adafruit 6331 SEN6X Breakout: 4x M2x3 Standoffs ---
-    for bx, by in BRK_HOLES:
-        body = add_insert_boss(
-            body, bx, by, REAR_WALL_T, BRK_STANDOFF_H,
-            M2_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=True
-        )
-
-    # --- SFA40 Formaldehyde Breakout: Membrane Vent Grill + Locating Pocket + M2x3 Boss ---
-    # Metal cap is 13.0 x 10.0 x 2.4 mm; yellow membrane sits inside it.
-    # Make vent window 7.5 x 9.5 mm so the steel cap rim seats cleanly at Z=REAR_WALL_T while exposing 100% of membrane!
+    # --- SFA40 Formaldehyde Breakout (Lower-Right): Open Rear Membrane Grill + Pocket + M2x3 Boss ---
     sfa_win_cx = SFA_X0 + 5.8
     sfa_win_cy = SFA_Y0 + 7.5
     sfa_cut = (
@@ -333,21 +359,12 @@ def build_rear_housing():
     )
     body = body.cut(sfa_cut)
     for dy in (-2.2, 2.2):
-        rib = (
-            cq.Workplane("XY")
-            .workplane(offset=0.0)
-            .center(sfa_win_cx, sfa_win_cy + dy)
-            .rect(8.5, 1.0)
-            .extrude(1.1)
-        )
+        rib = cq.Workplane("XY").workplane(offset=0.0).center(sfa_win_cx, sfa_win_cy + dy).rect(8.5, 1.0).extrude(1.1)
         body = body.union(rib)
 
-    sfa_pw = SFA_W + 2 * SFA_TOL
-    sfa_ph = SFA_H + 2 * SFA_TOL
-    sfa_cx = SFA_X0 + SFA_W / 2.0
-    sfa_cy = SFA_Y0 + SFA_H / 2.0
+    sfa_pw, sfa_ph = SFA_W + 2 * SFA_TOL, SFA_H + 2 * SFA_TOL
+    sfa_cx, sfa_cy = SFA_X0 + SFA_W / 2.0, SFA_Y0 + SFA_H / 2.0
     sfa_wall_t = 1.6
-    # Total SFA40 stack height: 2.4 mm metal cap + 1.6 mm PCB = 4.0 mm -> pocket wall 5.2 mm tall
     sfa_p_out = (
         cq.Workplane("XY")
         .workplane(offset=REAR_WALL_T)
@@ -371,50 +388,53 @@ def build_rear_housing():
     )
     body = body.union(sfa_p_out.cut(sfa_p_in).cut(sfa_wire_gap))
 
-    # M2x3 boss height = 4.0 mm (matches exact back of SFA40 PCB at Z = REAR_WALL_T + 4.0!)
-    body = add_insert_boss(
+    body = add_z_insert_boss(
         body, SFA_CLAMP_PT[0], SFA_CLAMP_PT[1], REAR_WALL_T, 4.0,
         M2_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=True
     )
 
-    # --- Internal Horizontal Thermal Baffle Wall (Y = BAFFLE_Y) ---
-    # Starts at X = -58.0 so it meets the (-62.0, 14.5) M3 boss cleanly without encroaching on its screw hole
+    # --- Internal Horizontal Thermal Baffle Wall (Y = BAFFLE_Y = 45.0) ---
     baffle = (
         cq.Workplane("XY")
         .workplane(offset=REAR_WALL_T)
-        .center(3.5, BAFFLE_Y)
-        .rect(OUTER_W - 2 * WALL_T - 9.0, 1.8)
+        .center(0.0, BAFFLE_Y)
+        .rect(OUTER_W - 2 * WALL_T - 1.0, 1.8)
         .extrude(BAFFLE_H)
     )
+    # Cable pass-through notch for 6-pin JST-GH & SFA40 I2C wires
     wire_notch = (
         cq.Workplane("XY")
-        .workplane(offset=REAR_WALL_T + BAFFLE_H - 6.0)
-        .center(20.0, BAFFLE_Y)
-        .rect(10.0, 4.0)
-        .extrude(7.0)
+        .workplane(offset=REAR_WALL_T + BAFFLE_H - 8.0)
+        .center(18.0, BAFFLE_Y)
+        .rect(16.0, 4.0)
+        .extrude(9.0)
     )
     body = body.union(baffle.cut(wire_notch))
 
-    # --- Seeed EE05 Board: 4x M2x3 Standoffs ---
+    # --- UPPER ZONE: Seeed EE05 Board (4x M2x3 Standoffs) ---
     for bx, by in EE05_HOLES:
-        body = add_insert_boss(
+        body = add_z_insert_boss(
             body, bx, by, REAR_WALL_T, EE05_STANDOFF_H,
             M2_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=True
         )
 
+    # --- UPPER ZONE: Adafruit 6331 SEN6X Breakout (4x M2x3 Standoffs) ---
+    for bx, by in BRK_HOLES:
+        body = add_z_insert_boss(
+            body, bx, by, REAR_WALL_T, BRK_STANDOFF_H,
+            M2_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=True
+        )
+
     # --- Flush Left-Wall Interior Relief + Tight USB-C Cutout ---
-    # Local 1.3 mm inner relief pocket lets EE05 PCB edge sit at X=-66.35 (leaving 1.3 mm outer wall)
-    # so the USB-C metal shell sits 0.13 mm flush with the outer left face (-68.00)!
     ee05_wall_relief = (
         cq.Workplane("XY")
         .workplane(offset=REAR_WALL_T + EE05_STANDOFF_H - 0.5)
-        .center(-65.65, EE05_Y0 + EE05_H / 2.0)
+        .center(-OUTER_W / 2.0 + 2.35, EE05_Y0 + EE05_H / 2.0)
         .rect(2.1, EE05_H + 1.2)
         .extrude(8.5)
     )
     body = body.cut(ee05_wall_relief)
 
-    # Tight 9.85 x 4.15 mm rounded slot (0.45 mm clearance around the 8.94 x 3.20 mm USB-C shell)
     usbc_cut = (
         cq.Workplane("YZ")
         .workplane(offset=-OUTER_W / 2.0 - 2.0)
@@ -424,48 +444,42 @@ def build_rear_housing():
     )
     body = body.cut(usbc_cut)
 
-    # --- Upper Passive Heat Exhaust Vent Slots ---
-    for vx in (-35, -25, -15, -5, 5, 15, 25, 35):
+    # --- Upper Passive Heat Exhaust Vent Slots (on rear wall above EE05/6331, Y = 75.5) ---
+    for vx in (-40, -30, -20, -10, 12, 22, 32, 42):
         slot = (
             cq.Workplane("XY")
             .workplane(offset=-1.0)
-            .center(vx, 47.0)
-            .rect(6.0, 2.4)
+            .center(vx, 75.5)
+            .rect(6.0, 2.2)
             .extrude(REAR_WALL_T + 2.0)
         )
         body = body.cut(slot)
 
-    # --- 2x Top Wall Button Plunger Guide Holes (aligned with EE05 +Y tactile buttons) ---
+    # --- 2x Vertical Button Plunger Guide Holes through Flat Horizontal Top Deck (Y = WORLD_H) ---
     for btn_x in EE05_BTN_XS:
         btn_hole = (
             cq.Workplane("XZ")
-            .workplane(offset=-56.0)
+            .workplane(offset=-WORLD_H - 2.0)
             .center(btn_x, EE05_BTN_Z)
             .circle(2.25)
-            .extrude(16.0)
+            .extrude(10.0)
         )
         body = body.cut(btn_hole)
 
-    # --- Debossed Top-Face Button Labels: "REFRESH  (o) (o)  PAGE" ---
-    # Local plane on the 15-deg slanted top outer face, right-side-up when viewed from the front (+Z)
-    rad = math.radians(TILT_DEG)
-    top_y_btn = OUTER_H / 2.0 + (TOTAL_D - EE05_BTN_Z) * TAN_TILT
-    top_plane = cq.Plane(
-        origin=(0.0, top_y_btn, EE05_BTN_Z),
-        xDir=(1.0, 0.0, 0.0),
-        normal=(0.0, math.cos(rad), math.sin(rad)),
-    )
+    # --- Debossed Top-Deck Button Labels: "REFRESH  (o) (o)  PAGE" ---
+    # Flat horizontal top deck at Y = WORLD_H, normal = (0, 1, 0), right-side-up when viewed from front (+Z)!
+    top_plane = cq.Plane(origin=(0.0, WORLD_H, EE05_BTN_Z), xDir=(1.0, 0.0, 0.0), normal=(0.0, 1.0, 0.0))
     lbl_refresh = (
         cq.Workplane(top_plane)
         .workplane(offset=0.2)
-        .center(EE05_BTN_XS[0] - 4.5, 0.0)
-        .text("REFRESH", fontsize=4.6, distance=-0.75, font="Arial", kind="bold", halign="right", valign="center")
+        .center(EE05_BTN_XS[0] - 4.2, 0.0)
+        .text("REFRESH", fontsize=4.4, distance=-0.75, font="Arial", kind="bold", halign="right", valign="center")
     )
     lbl_page = (
         cq.Workplane(top_plane)
         .workplane(offset=0.2)
-        .center(EE05_BTN_XS[1] + 4.5, 0.0)
-        .text("PAGE", fontsize=4.6, distance=-0.75, font="Arial", kind="bold", halign="left", valign="center")
+        .center(EE05_BTN_XS[1] + 4.2, 0.0)
+        .text("PAGE", fontsize=4.4, distance=-0.75, font="Arial", kind="bold", halign="left", valign="center")
     )
     body = body.cut(lbl_refresh).cut(lbl_page)
 
@@ -473,48 +487,38 @@ def build_rear_housing():
 
 
 # =============================================================================
-# 5. BUILD PART 2: FRONT BEZEL
+# 5. BUILD PART 2: FRONT BEZEL (Built in World Coords, Exported Flat Face-Down!)
 # =============================================================================
-def build_front_bezel():
-    outer = slanted_prism(OUTER_W, OUTER_H, REAR_D, TOTAL_D, r=CORNER_R)
-
-    tongue = slanted_prism(
-        OUTER_W - WALL_T - LIP_CLEAR,
-        OUTER_H - WALL_T - LIP_CLEAR,
-        REAR_D - LIP_H + 0.2,
-        REAR_D + 0.5,
-        r=max(1.0, CORNER_R - WALL_T / 2.0),
+def build_front_bezel_world():
+    # Outer bezel slice from split plane to outer front face (matches outer wedge contour 1:1!)
+    outer_full = wedge_outer_body(OUTER_W, 0.0, WORLD_H, 0.0, TOP_TOTAL_D, r=CORNER_R)
+    back_cutter = (
+        cq.Workplane(front_plane(-FRONT_D))
+        .rect(OUTER_W + 40.0, OUTER_H + 40.0)
+        .extrude(-80.0)
     )
-    bezel = outer.union(tongue)
+    bezel = outer_full.cut(back_cutter)
 
-    inner_cav = slanted_prism(
-        OUTER_W - 2 * WALL_T,
-        OUTER_H - 2 * WALL_T,
-        REAR_D - LIP_H - 1.0,
-        TOTAL_D - FRONT_WALL_T,
-        r=max(1.0, CORNER_R - WALL_T),
+    # Hollow out interior behind front web (from w = -FRONT_D to w = -FRONT_WALL_T - 1.8)
+    inner_cav = (
+        cq.Workplane(front_plane(-FRONT_D - 1.0))
+        .rect(OUTER_W - 2 * WALL_T, OUTER_H - 2 * WALL_T)
+        .extrude(FRONT_D - FRONT_WALL_T - 1.8 + 1.0)
+        .edges(cq.selectors.DirectionSelector(cq.Vector(0, SIN_T, COS_T)))
+        .fillet(max(1.0, CORNER_R - WALL_T))
     )
     bezel = bezel.cut(inner_cav)
 
-    web = slanted_prism(
-        OUTER_W - 2 * WALL_T + 1.0,
-        OUTER_H - 2 * WALL_T + 1.0,
-        TOTAL_D - FRONT_WALL_T - 1.8,
-        TOTAL_D - FRONT_WALL_T + 0.2,
-        r=max(1.0, CORNER_R - WALL_T),
-    )
-    bezel = bezel.union(web)
-
-    # Visible 4.26" display aperture (92.60 x 56.90 mm, centered at (0,0) on front face!)
+    # Cut visible 4.26" display aperture (92.60 x 56.90 mm) with 45-deg front bevel
     win_back = (
-        cq.Workplane("XY")
-        .workplane(offset=TOTAL_D - FRONT_WALL_T - 2.5)
+        cq.Workplane(front_plane(-FRONT_WALL_T - 2.5))
+        .center(WIN_CU, 0.0)
         .rect(WIN_W, WIN_H)
         .extrude(FRONT_WALL_T + 3.5)
     )
     win_bevel = (
-        cq.Workplane("XY")
-        .workplane(offset=TOTAL_D - FRONT_WALL_T)
+        cq.Workplane(front_plane(-FRONT_WALL_T))
+        .center(WIN_CU, 0.0)
         .rect(WIN_W, WIN_H)
         .workplane(offset=FRONT_WALL_T + 0.2)
         .rect(WIN_W + 2 * FRONT_WALL_T, WIN_H + 2 * FRONT_WALL_T)
@@ -522,23 +526,19 @@ def build_front_bezel():
     )
     bezel = bezel.cut(win_back).cut(win_bevel)
 
-    # Recessed ePaper panel pocket on back of front face (snug +0.15 mm/side)
+    # Snug recessed ePaper panel pocket (+0.15 mm/side) + 4 rounded Ø2.4 mm corner relief dogbones
     panel_pocket = (
-        cq.Workplane("XY")
-        .workplane(offset=TOTAL_D - FRONT_WALL_T - 2.0)
-        .center(PANEL_CX, PANEL_CY)
+        cq.Workplane(front_plane(-FRONT_WALL_T - 2.0))
+        .center(PANEL_CU, 0.0)
         .rect(PANEL_POCKET_W, PANEL_POCKET_H)
         .extrude(2.0)
     )
     bezel = bezel.cut(panel_pocket)
-
-    # Rounded corner relief pockets (Ø2.4 mm dogbones) so sharp 90° glass corners never snag or stress
     for sx in (-1, 1):
         for sy in (-1, 1):
             relief = (
-                cq.Workplane("XY")
-                .workplane(offset=TOTAL_D - FRONT_WALL_T - 2.0)
-                .center(PANEL_CX + sx * PANEL_POCKET_W / 2.0, PANEL_CY + sy * PANEL_POCKET_H / 2.0)
+                cq.Workplane(front_plane(-FRONT_WALL_T - 2.0))
+                .center(PANEL_CU + sx * PANEL_POCKET_W / 2.0, sy * PANEL_POCKET_H / 2.0)
                 .circle(1.2)
                 .extrude(2.0)
             )
@@ -546,64 +546,86 @@ def build_front_bezel():
 
     # FPC ribbon relief notch on +X edge of panel pocket
     fpc_notch = (
-        cq.Workplane("XY")
-        .workplane(offset=TOTAL_D - FRONT_WALL_T - 2.2)
-        .center(PANEL_CX + PANEL_POCKET_W / 2.0 + 1.5, -1.5)
+        cq.Workplane(front_plane(-FRONT_WALL_T - 2.2))
+        .center(PANEL_CU + PANEL_POCKET_W / 2.0 + 1.5, -1.5)
         .rect(5.0, 32.0)
         .extrude(2.4)
     )
     bezel = bezel.cut(fpc_notch)
 
-    # --- 4x Main Corner M3x5.7 Heat-Set Insert Bosses ---
+    # --- 4x Main M3x5.7 Heat-Set Insert Bosses (coaxial with Rear Housing +Z screws!) ---
     for x, y in MAIN_M3_PTS:
-        boss_z0 = REAR_D - LIP_H
-        boss_h = (TOTAL_D - FRONT_WALL_T) - boss_z0
-        bezel = add_insert_boss(
-            bezel, x, y, boss_z0, boss_h,
-            M3_BOSS_OD, M3_STD_HOLE_D, M3_STD_DEPTH, from_top=False
+        zs = z_split_at(y)
+        zf = z_front_at(y) - FRONT_WALL_T / COS_T
+        boss = (
+            cq.Workplane("XY")
+            .workplane(offset=zs - 1.0)
+            .center(x, y)
+            .circle(M3_BOSS_OD / 2.0)
+            .extrude(zf - zs + 1.5)
         )
-
-    # --- 4x Display Retainer Plate M2x3 Insert Bosses ---
-    for x, y in DISP_RET_PTS:
-        boss_z0 = TOTAL_D - FRONT_WALL_T - 4.4
-        boss_h = 4.4
-        bezel = add_insert_boss(
-            bezel, x, y, boss_z0, boss_h,
-            M2_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=False
+        # Trim cleanly between split plane and outer bezel envelope
+        boss = boss.intersect(bezel.union(boss)).cut(back_cutter)
+        # Keep inside outer shell
+        boss = boss.intersect(outer_full)
+        bezel = bezel.union(boss)
+        hole = (
+            cq.Workplane("XY")
+            .workplane(offset=zs - 1.0)
+            .center(x, y)
+            .circle(M3_STD_HOLE_D / 2.0)
+            .extrude(M3_STD_DEPTH + 1.0)
         )
+        bezel = bezel.cut(hole)
 
-    bezel = bezel.edges(">Z").chamfer(1.0)
+    # --- 4x Display Retainer Plate M2x3 Insert Bosses (perpendicular to front face) ---
+    for u, v in DISP_RET_UVS:
+        boss = (
+            cq.Workplane(front_plane(-FRONT_WALL_T - 4.4))
+            .center(u, v)
+            .circle(M2_BOSS_OD / 2.0)
+            .extrude(4.4)
+        )
+        bezel = bezel.union(boss)
+        hole = (
+            cq.Workplane(front_plane(-FRONT_WALL_T - 4.4 - 0.5))
+            .center(u, v)
+            .circle(M2_SHORT_HOLE_D / 2.0)
+            .extrude(M2_SHORT_DEPTH + 0.5)
+        )
+        bezel = bezel.cut(hole)
+
     return bezel
 
 
+def to_front_bezel_print_orientation(bezel_world):
+    """Transform Front Bezel so its flat front face lies on Z=0 facing down (ready to print, zero supports!)."""
+    return (
+        bezel_world
+        .translate((0.0, -FRONT_CY, -FRONT_CZ))
+        .rotate((0, 0, 0), (1, 0, 0), TILT_DEG)
+        .rotate((0, 0, 0), (1, 0, 0), 180)
+    )
+
+
 # =============================================================================
-# 6. BUILD PART 3: DISPLAY RETAINER PLATE
+# 6. BUILD PART 3: DISPLAY RETAINER PLATE (Built Flat Z=0, +3.10 mm Backing Pad)
 # =============================================================================
 def build_display_retainer():
-    # Main plate stays cleanly inside slanted inner walls (Y in [-35.5, +39.0]), prints flat on Z=0
+    # Base plate (1.8 mm thick, prints flat on Z=0), fits cleanly inside 113.8 x 78.8 mm inner bezel
     plate = (
         cq.Workplane("XY")
-        .center(0.0, 1.75)
-        .rect(121.0, 74.5)
+        .center(0.0, 0.0)
+        .rect(108.0, 76.0)
         .extrude(1.8)
         .edges("|Z")
-        .fillet(3.0)
+        .fillet(2.5)
     )
-    # Small local tab for the 5th bottom-center M2 screw at (0, -34.5), flat-trimmed clear of slanted wall
-    bot_tab = (
-        cq.Workplane("XY")
-        .center(0.0, -34.5)
-        .rect(7.0, 4.4)
-        .extrude(1.8)
-    )
-    plate = plate.union(bot_tab)
-
-    # Raised 3.10 mm backing pad on the +Z (panel-facing) side:
-    # Leaves an exact 1.30 mm cavity (4.40 - 3.10) for the 1.10 mm ePaper glass (0.20 mm clearance, zero rattle!)
+    # 3.10 mm raised backing pad on +Z (panel-facing) side -> exact 1.30 mm cavity for 1.10 mm panel!
     backing_pad = (
         cq.Workplane("XY")
         .workplane(offset=1.8)
-        .center(PANEL_CX, PANEL_CY)
+        .center(PANEL_CU, 0.0)
         .rect(PANEL_W - 1.4, PANEL_H - 1.4)
         .extrude(3.10)
         .edges("|Z")
@@ -611,61 +633,55 @@ def build_display_retainer():
     )
     plate = plate.union(backing_pad)
 
-    for sx in (-1, 1):
-        trim = (
-            cq.Workplane("XY")
-            .workplane(offset=-1.0)
-            .center(sx * 62.0, -25.0)
-            .circle(6.0)
-            .extrude(8.0)
-        )
+    # Trim cutouts to clear the 4 main M3 bosses (projected to bezel local u,v with 15-deg slant allowance)
+    for mx, my in MAIN_M3_PTS:
+        mv = (my - FRONT_CY) / COS_T
+        trim = cq.Workplane("XY").workplane(offset=-1.0).center(mx, mv).rect(11.0, 13.0).extrude(8.0)
         plate = plate.cut(trim)
-    for tx, ty in ((-62.0, 14.5), (62.0, 36.0)):
-        trim_u = (
-            cq.Workplane("XY")
-            .workplane(offset=-1.0)
-            .center(tx, ty)
-            .circle(6.0)
-            .extrude(8.0)
-        )
-        plate = plate.cut(trim_u)
 
+    # FPC ribbon pass-through slot on +X side
     fpc_slot = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
-        .center(57.5, -1.5)
-        .rect(10.0, 32.0)
+        .center(PANEL_CU + PANEL_W / 2.0 + 1.0, -1.5)
+        .rect(8.0, 32.0)
         .extrude(8.0)
     )
     plate = plate.cut(fpc_slot)
 
+    # Center weight-saving cutout
     center_win = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
-        .center(PANEL_CX - 2.0, 0.0)
+        .center(PANEL_CU - 2.0, 0.0)
         .rect(72.0, 38.0)
         .extrude(8.0)
     )
     plate = plate.cut(center_win)
 
-    for x, y in DISP_RET_PTS:
-        h = (
-            cq.Workplane("XY")
-            .workplane(offset=-1.0)
-            .center(x, y)
-            .circle(M2_CLEAR_D / 2.0)
-            .extrude(8.0)
-        )
+    # 4x M2 clearance holes matching DISP_RET_UVS
+    for u, v in DISP_RET_UVS:
+        h = cq.Workplane("XY").workplane(offset=-1.0).center(u, v).circle(M2_CLEAR_D / 2.0).extrude(8.0)
         plate = plate.cut(h)
 
     return plate
+
+
+def place_display_retainer_world(ret_local):
+    """Place flat Display Retainer Plate into World Coordinates seated against the 4 M2x3 bezel bosses."""
+    w_base = -FRONT_WALL_T - 4.4 - 1.8
+    return (
+        ret_local
+        .translate((0.0, 0.0, w_base))
+        .rotate((0, 0, 0), (1, 0, 0), -TILT_DEG)
+        .translate((0.0, FRONT_CY, FRONT_CZ))
+    )
 
 
 # =============================================================================
 # 7. BUILD PART 4: SFA40 RETAINER CLIP
 # =============================================================================
 def build_sfa40_retainer():
-    # Flat 2.4 mm retainer bar sitting flush on the 4.0 mm boss and clamping the back of the SFA40 PCB!
     arm = (
         cq.Workplane("XY")
         .center(-4.5, 0.0)
@@ -674,34 +690,30 @@ def build_sfa40_retainer():
         .edges("|Z")
         .fillet(2.0)
     )
-    hole = (
-        cq.Workplane("XY")
-        .workplane(offset=-1.0)
-        .center(0.0, 0.0)
-        .circle(M2_CLEAR_D / 2.0)
-        .extrude(5.0)
-    )
+    hole = cq.Workplane("XY").workplane(offset=-1.0).center(0.0, 0.0).circle(M2_CLEAR_D / 2.0).extrude(5.0)
     return arm.cut(hole)
 
 
 # =============================================================================
-# 9. BUILD PART 6: EXTERNAL TOP BUTTON PLUNGERS (2x)
+# 8. BUILD PART 5: EXTERNAL TOP BUTTON PLUNGERS (2x)
 # =============================================================================
 def build_button_plunger():
+    # Gap from EE05 +Y edge (75.0) to flat horizontal top outer face (WORLD_H = 81.14) is 6.14 mm
+    # Flange 1.2 mm + shaft 6.4 mm = 7.6 mm -> protrudes ~1.7 mm proud of the flat top deck!
     flange = cq.Workplane("XY").circle(3.2).extrude(1.2)
-    shaft = cq.Workplane("XY").workplane(offset=1.2).circle(1.95).extrude(6.2)
-    btn = flange.union(shaft).edges(">Z").fillet(0.6)
-    return btn
+    shaft = cq.Workplane("XY").workplane(offset=1.2).circle(1.95).extrude(6.4)
+    return flange.union(shaft).edges(">Z").fillet(0.6)
 
 
 # =============================================================================
-# 10. GENERATE & EXPORT ALL PARTS + FULL ASSEMBLY
+# 9. GENERATE & EXPORT ALL PARTS
 # =============================================================================
 if __name__ == "__main__":
-    print("Building Rear Housing (with integrated SEN6x_Example_Retainer)...")
+    print("Building Compact 119x84mm 15-deg Wedge Rear Housing...")
     rear = build_rear_housing()
-    print("Building Front Bezel...")
-    front = build_front_bezel()
+    print("Building Compact Front Bezel...")
+    front_world = build_front_bezel_world()
+    front_print = to_front_bezel_print_orientation(front_world)
     print("Building Display Retainer Plate...")
     disp_ret = build_display_retainer()
     print("Building SFA40 Retainer Clip...")
@@ -711,7 +723,7 @@ if __name__ == "__main__":
 
     parts = {
         "01_rear_housing": rear,
-        "02_front_bezel": front,
+        "02_front_bezel": front_print,
         "03_display_retainer": disp_ret,
         "04_sfa40_retainer": sfa40_ret,
         "05_button_plunger_x2": btn,
@@ -722,38 +734,10 @@ if __name__ == "__main__":
     os.makedirs(stl_dir, exist_ok=True)
     os.makedirs(step_dir, exist_ok=True)
 
-    # Remove superseded part files if present
-    for old_name in ("04_sen66_retainer", "05_sfa40_retainer", "06_button_plunger_x2"):
-        for folder, ext in ((stl_dir, ".stl"), (step_dir, ".step")):
-            p = os.path.join(folder, old_name + ext)
-            if os.path.exists(p):
-                os.remove(p)
-
     for name, solid in parts.items():
         cq.exporters.export(solid, os.path.join(stl_dir, f"{name}.stl"), tolerance=0.05, angularTolerance=0.1)
         cq.exporters.export(solid, os.path.join(step_dir, f"{name}.step"))
         bb = solid.val().BoundingBox()
         print(f"  Exported {name}: {bb.xlen:.1f} x {bb.ylen:.1f} x {bb.zlen:.1f} mm")
 
-    # Export complete positioned CAD assembly (STEP)
-    assy = cq.Assembly(name="EE05_SEN66_SFA40_Enclosure")
-    assy.add(rear, name="rear_housing", color=cq.Color(0.22, 0.25, 0.30, 1.0))
-    assy.add(front, name="front_bezel", color=cq.Color(0.88, 0.89, 0.91, 1.0))
-    assy.add(
-        disp_ret,
-        name="display_retainer",
-        loc=cq.Location(cq.Vector(0, 0, TOTAL_D - FRONT_WALL_T - 4.4 - 1.8)),
-        color=cq.Color(0.45, 0.55, 0.65, 1.0),
-    )
-    assy.add(
-        sfa40_ret,
-        name="sfa40_retainer",
-        loc=cq.Location(cq.Vector(SFA_CLAMP_PT[0], SFA_CLAMP_PT[1], REAR_WALL_T + 4.0)),
-        color=cq.Color(0.85, 0.45, 0.20, 1.0),
-    )
-    for i, bx in enumerate(EE05_BTN_XS, 1):
-        loc = cq.Location(cq.Vector(bx, EE05_Y0 + EE05_H + 0.3, EE05_BTN_Z)) * cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -90)
-        assy.add(btn, name=f"button_plunger_{i}", loc=loc, color=cq.Color(0.85, 0.30, 0.25, 1.0))
-
-    assy.save(os.path.join(OUT_DIR, "EE05_SEN66_SFA40_Full_Assembly.step"))
-    print(f"\nAll exports saved to: {OUT_DIR}")
+    print(f"\nAll compact exports saved to: {OUT_DIR}")

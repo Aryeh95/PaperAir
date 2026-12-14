@@ -1,11 +1,11 @@
-# EE05 + 4.26" ePaper + SEN66 + SFA40 Desktop Enclosure
+# EE05 + 4.26" ePaper + SEN66 + SFA40 Compact 15° Wedge Enclosure
 
-15°-tilted, support-free 3D-printable desktop enclosure for PaperAir running on the **Seeed Studio XIAO ePaper Display Board EE05** with:
+Compact **119 × 84 mm** (Seeed-matched slim bezels) 15°-tilted, support-free 3D-printable desktop wedge enclosure for PaperAir running on the **Seeed Studio XIAO ePaper Display Board EE05** with:
 
 - Seeed Studio 4.26" ePaper panel (`GDEQ0426T82`, 800×480) + included 24-pin FPC coupler & extension ribbon
-- Sensirion SEN66 (tool-less snap-fit integrated directly from Sensirion's `SEN6x_Example_Retainer.STEP`)
-- Adafruit 6331 SEN6x Breakout
-- Sensirion SFA40 formaldehyde breakout (face-down over a dedicated open rear membrane grill)
+- Adafruit 6331 SEN6x Breakout (upper zone beside EE05)
+- Sensirion SEN66 (lower zone, tool-less snap-fit integrated directly from Sensirion's `SEN6x_Example_Retainer.STEP`)
+- Sensirion SFA40 formaldehyde breakout (lower zone, face-down over a dedicated open rear membrane grill)
 
 ## Printable Parts (`stl/` and `step/`)
 
@@ -22,8 +22,8 @@
 ## Hardware BOM (CNC Kitchen Heat-Set Inserts)
 
 - **4× M3×5.7 inserts** (`Ø4.0 mm` hole, `6.8 mm` depth) in `02_front_bezel` + **4× M3×30–35 mm flat-head (countersunk, DIN 7991 / ISO 10642) screws** from the rear
-- **14× M2×3 inserts** (`Ø3.2 mm` hole, `4.2 mm` depth) + **M2×5–6 mm screws**:
-  - 5× in `02_front_bezel` for `03_display_retainer`
+- **13× M2×3 inserts** (`Ø3.2 mm` hole, `4.2 mm` depth) + **M2×5–6 mm screws**:
+  - 4× in `02_front_bezel` for `03_display_retainer`
   - 4× in `01_rear_housing` for the EE05 board
   - 4× in `01_rear_housing` for the Adafruit 6331 breakout
   - 1× in `01_rear_housing` for `04_sfa40_retainer`
