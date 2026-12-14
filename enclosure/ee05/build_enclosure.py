@@ -698,10 +698,12 @@ def build_sfa40_retainer():
 # 8. BUILD PART 5: EXTERNAL TOP BUTTON PLUNGERS (2x)
 # =============================================================================
 def build_button_plunger():
-    # Gap from EE05 +Y edge (75.0) to flat horizontal top outer face (WORLD_H = 81.14) is 6.14 mm
-    # Flange 1.2 mm + shaft 6.4 mm = 7.6 mm -> protrudes ~1.7 mm proud of the flat top deck!
-    flange = cq.Workplane("XY").circle(3.2).extrude(1.2)
-    shaft = cq.Workplane("XY").workplane(offset=1.2).circle(1.95).extrude(6.4)
+    # Switch nib sits at Y = EE05_Y0 + EE05_H + 0.30 = 75.30 mm;
+    # Inner top wall sits at Y = WORLD_H - WALL_T = 78.54 mm -> exact gap = 3.24 mm.
+    # Make flange 3.14 mm tall (0.10 mm zero-rattle clearance) and Ø5.4 mm (clears 5.86 mm pitch by 0.46 mm!).
+    # Shaft Ø4.1 mm (0.20 mm radial clearance in Ø4.5 mm hole), 4.20 mm long -> protrudes 1.6 mm above top deck.
+    flange = cq.Workplane("XY").circle(2.7).extrude(3.14)
+    shaft = cq.Workplane("XY").workplane(offset=3.14).circle(2.05).extrude(4.20)
     return flange.union(shaft).edges(">Z").fillet(0.6)
 
 
