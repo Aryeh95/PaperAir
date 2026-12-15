@@ -433,12 +433,14 @@ def build_rear_housing():
         .rect(sfa_pw, sfa_ph)
         .extrude(sfa_wall_h)
     )
+    # Cut wire exit completely flush to rear floor (Z = REAR_WALL_T = 2.40 mm) and relieve 2.3 mm under
+    # the +X solder pads (still leaving 3.2 mm of Z=3.40 platform past the 10 mm sub-board at X=34.5).
     sfa_wire_gap = (
         cq.Workplane("XY")
-        .workplane(offset=SFA_PLAT_Z)
-        .center(SFA_X0 + SFA_W + sfa_wall_t, sfa_cy)
-        .rect(sfa_wall_t * 3.0, 12.5)
-        .extrude(sfa_wall_h)
+        .workplane(offset=REAR_WALL_T)
+        .center(SFA_X0 + SFA_W + 0.2, sfa_cy)
+        .rect(5.0, 12.5)
+        .extrude(sfa_wall_h + 1.0)
     )
     # Guided anti-rotation notch in bottom (-Y) pocket wall for 04_sfa40_retainer arm (7.0 mm wide)
     sfa_clamp_notch = (
