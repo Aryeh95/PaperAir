@@ -13,12 +13,12 @@ import os
 import sys
 import cadquery as cq
 
-sys.path.insert(0, r"C:\Users\Aryeh\Documents\ee05 sen66\enclosure_design")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_enclosure as be
 
-REF_DIR = r"C:\Users\Aryeh\Documents\ee05 sen66"
-SCREEN_STEP = r"C:\Users\Aryeh\.gemini\antigravity\brain\6caf242e-0c43-4d19-8816-cb8131f676dc\.user_uploaded\media_1797175775255_30e2f50e.step"
-OUT_STEP = os.path.join(be.OUT_DIR, "EE05_SEN66_SFA40_Full_Assembly.step")
+REF_DIR = os.environ.get("PAPERAIR_REF_DIR", r"C:\Users\Aryeh\Documents\ee05 sen66")
+SCREEN_STEP = os.path.join(REF_DIR, "SCREEN.step")
+OUT_STEP = os.path.join(REF_DIR, "enclosure_design", "EE05_SEN66_SFA40_Full_Assembly.step")
 
 print("Building compact enclosure parts...")
 rear = be.build_rear_housing()
@@ -26,6 +26,7 @@ front = be.build_front_bezel_world()
 disp_ret = be.place_display_retainer_world(be.build_display_retainer())
 sfa40_ret = be.build_sfa40_retainer().translate((be.SFA_CLAMP_PT[0], be.SFA_CLAMP_PT[1], be.REAR_WALL_T + 4.0))
 btn = be.build_button_plunger()
+sen66_ret = be.build_sen66_retainer().translate((be.SEN66_CX, be.SEN66_CY, be.REAR_WALL_T + be.SEN66_D))
 
 print("Importing reference CAD models...")
 screen = cq.importers.importStep(SCREEN_STEP)
@@ -44,13 +45,13 @@ screen_placed = (
     .translate((0.0, be.FRONT_CY, be.FRONT_CZ))
 )
 
-# 2. PS_CD_SEN6x_D1.STEP -> rotate -90 deg around X so fan/inlet face sits flush at Z = SEN66_RET_PLATE_T
+# 2. PS_CD_SEN6x_D1.STEP -> rotate -90 deg around X so fan/inlet face sits flush at Z = REAR_WALL_T
 sen66_rot = sen66.rotate((0, 0, 0), (1, 0, 0), -90)
 s6b = sen66_rot.val().BoundingBox()
 sen66_placed = sen66_rot.translate((
     be.SEN66_X0 - s6b.xmin,
     be.SEN66_Y0 - s6b.ymin,
-    be.SEN66_RET_PLATE_T - s6b.zmin,
+    be.REAR_WALL_T - s6b.zmin,
 ))
 
 # 3. 6331 SEN6X Breakout.step -> upper zone beside EE05
@@ -103,6 +104,11 @@ for label, a, b in [
     ("DispRet vs SCREEN", disp_ret, screen_placed),
     ("Rear vs Real EE05", rear, top_ee05),
     ("Rear vs Real 6331", rear, brk_placed),
+    ("Rear vs Real SEN66", rear, sen66_placed),
+    ("SEN66Ret vs Rear", sen66_ret, rear),
+    ("SEN66Ret vs SEN66", sen66_ret, sen66_placed),
+    ("SEN66Ret vs Front", sen66_ret, front),
+    ("SEN66Ret vs DispRet", sen66_ret, disp_ret),
     ("SEN66 vs DispRet", sen66_placed, disp_ret),
     ("EE05 vs DispRet", top_ee05, disp_ret),
     ("6331 vs DispRet", brk_placed, disp_ret),
@@ -117,6 +123,7 @@ assy.add(rear, name="01_rear_housing", color=cq.Color(0.24, 0.27, 0.32, 1.0))
 assy.add(front, name="02_front_bezel", color=cq.Color(0.90, 0.91, 0.93, 1.0))
 assy.add(disp_ret, name="03_display_retainer", color=cq.Color(0.45, 0.55, 0.65, 1.0))
 assy.add(sfa40_ret, name="04_sfa40_retainer", color=cq.Color(0.85, 0.45, 0.20, 1.0))
+assy.add(sen66_ret, name="06_sen66_retainer", color=cq.Color(0.85, 0.45, 0.20, 1.0))
 for i, bx in enumerate(be.EE05_BTN_XS, 1):
     loc = cq.Location(cq.Vector(bx, be.EE05_Y0 + be.EE05_H + 0.3, be.EE05_BTN_Z)) * cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -90)
     assy.add(btn, name=f"05_button_plunger_{i}", loc=loc, color=cq.Color(0.85, 0.28, 0.22, 1.0))
@@ -146,6 +153,7 @@ ins_m2_top = ins_m2.rotate((0, 0, 0), (1, 0, 0), 180)
 rear_m2_pts = (
     [(x, y, be.REAR_WALL_T + be.BRK_STANDOFF_H, f"6331_{i}") for i, (x, y) in enumerate(be.BRK_HOLES, 1)]
     + [(be.SFA_CLAMP_PT[0], be.SFA_CLAMP_PT[1], be.REAR_WALL_T + 4.0, "SFA40")]
+    + [(x, y, be.REAR_WALL_T + be.SEN66_BOSS_H, f"SEN66_{i}") for i, (x, y) in enumerate(be.SEN66_BOSS_PTS, 1)]
     + [(x, y, be.REAR_WALL_T + be.EE05_STANDOFF_H, f"EE05_{i}") for i, (x, y) in enumerate(be.EE05_HOLES, 1)]
 )
 for x, y, z_top, label in rear_m2_pts:

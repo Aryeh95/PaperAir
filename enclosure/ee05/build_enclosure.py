@@ -3,12 +3,12 @@ Compact 15-Degree Wedge 3D-Printable Enclosure (119 x 84 mm, Seeed-matched slim 
   - Seeed Studio 4.26" ePaper Panel (105.88 x 62.00 x 1.10 mm, active 92.60 x 56.90 mm)
   - Seeed Studio XIAO ePaper Display Board EE05 (52.16 x 25.00 mm) — flush left-side USB-C
   - Adafruit 6331 SEN6X Breakout (25.40 x 17.78 mm) — upper zone beside EE05
-  - Sensirion SEN66 (55.20 x 25.60 x 21.51 mm) — lower zone, integrated SEN6x_Example_Retainer.STEP
+  - Sensirion SEN66 (55.20 x 25.60 x 21.30 mm) — lower zone, snug pocket + 2x M2x3 bolt-down strap
   - Sensirion SFA40 Formaldehyde Breakout (17.2 x 15.0 mm) — lower zone, open rear membrane grill
 
 Fasteners (per CNC Kitchen Dimensions & Design Guidelines):
   - Main shell (4x): CNC Kitchen M3x5.7 heat-set inserts (hole D2=4.0 mm, depth 6.8 mm, boss OD 7.6 mm)
-  - Internal PCBs & retainers (14x): CNC Kitchen M2x3 heat-set inserts (hole D2=3.2 mm, depth 4.2 mm, boss OD 6.0 mm)
+  - Internal PCBs & retainers (15x): CNC Kitchen M2x3 heat-set inserts (hole D2=3.2 mm, depth 4.2 mm, boss OD 6.0-6.4 mm)
   - Rear M3 holes: 90-deg countersinks (DIN 7991 / ISO 10642 M3 flat-head) for zero mid-air overhangs
 
 Form Factor:
@@ -22,8 +22,7 @@ import math
 import os
 import cadquery as cq
 
-OUT_DIR = r"C:\Users\Aryeh\Documents\ee05 sen66\enclosure_design"
-SEN6X_RETAINER_STEP = r"C:\Users\Aryeh\Documents\ee05 sen66\SEN6x_Example_Retainer.STEP"
+OUT_DIR = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # =============================================================================
@@ -151,16 +150,24 @@ BRK_HOLES = [
 
 # Horizontal Thermal Baffle separating lower sensor zone from upper MCU/breakout zone
 BAFFLE_Y = 45.0
-BAFFLE_H = 22.0        # Z = 2.4 .. 24.4 (clears front bezel split plane Z_split(45) = 28.0!)
+BAFFLE_H = 21.05       # Z = 2.40 .. 23.45 (flush with SEN66 top M2 boss, 0.25 mm below SEN66 strap!)
 
 # --- LOWER ZONE (below thermal baffle: SEN66 + SFA40 only!) ---
-# Sensirion SEN66 (55.20 x 25.60 x 21.51 mm) — Lower-Left, integrated SEN6x_Example_Retainer.STEP
+# Sensirion SEN66 (55.20 x 25.60 x 21.30 mm) — Lower-Left, snug locating pocket + 2x M2x3 bolt-down strap
 SEN66_W = 55.20
 SEN66_H = 25.60
-SEN66_D = 21.51
-SEN66_X0 = -44.0       # Retainer patch X in [-47.5, +14.7] (clears bottom-left M3 boss at -52.5!)
-SEN66_Y0 = 13.5        # Retainer patch Y in [10.0, 42.6] (clears bottom M3 & baffle at 45.0!)
-SEN66_RET_PLATE_T = 3.0
+SEN66_D = 21.30           # Actual PS_CD_SEN6x_D1.STEP body height (front face to flat rear cap)
+SEN66_TOL = 0.20          # 0.20 mm/side snug locating pocket (55.60 x 26.00 mm)
+SEN66_X0 = -44.0          # X in [-44.0, +11.2], center X = -16.4 (clears bottom-left M3 boss at -52.5!)
+SEN66_Y0 = 13.5           # Y in [13.5, 39.1], center Y = +26.3 (clears bottom M3 & baffle at 45.0!)
+SEN66_CX = SEN66_X0 + SEN66_W / 2.0
+SEN66_CY = SEN66_Y0 + SEN66_H / 2.0
+SEN66_BOSS_OD = 6.4
+SEN66_BOSS_H = SEN66_D - 0.25  # 21.05 mm above REAR_WALL_T -> 0.25 mm preload gap for zero vertical play
+SEN66_BOSS_PTS = [
+    (SEN66_CX, 9.0),      # Bottom M2x3 boss (Y=5.8..12.2, clears bottom wall 2.6 & merges into pocket wall)
+    (SEN66_CX, 43.6),     # Top M2x3 boss (Y=40.4..46.8, merges into thermal baffle Y=44..46 & pocket wall)
+]
 
 # Sensirion SFA40 Formaldehyde Breakout (17.2 x 15.0 mm) — Lower-Right
 SFA_W = 17.2
@@ -315,36 +322,91 @@ def build_rear_housing():
         )
         body = body.cut(thru).cut(csk)
 
-    # --- SEN66 Integrated Snap-Fit Retainer (exact Sensirion SEN6x_Example_Retainer.STEP) ---
-    ret_raw = cq.importers.importStep(SEN6X_RETAINER_STEP)
-    ret_oriented = (
-        ret_raw
-        .rotate((0, 0, 0), (1, 0, 0), 180)
-        .translate((0, SEN66_H, SEN66_RET_PLATE_T))
-    )
-    ret_trim_box = (
+    # --- SEN66 Airflow Cutouts (exact Sensirion SEN6x apertures) + Snug Pocket + 2x M2x3 Clamp Bosses ---
+    # 1. PM inlet aperture (15.14 x 8.14 mm)
+    sen_pm_cut = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
-        .center(SEN66_W / 2.0, SEN66_H / 2.0)
-        .rect(SEN66_W + 7.0, SEN66_H + 7.0)
-        .extrude(25.0)
-    )
-    ret_trimmed = ret_oriented.intersect(ret_trim_box).translate((SEN66_X0, SEN66_Y0, 0.0))
-
-    ret_patch_cut = (
-        cq.Workplane("XY")
-        .workplane(offset=-1.0)
-        .center(SEN66_X0 + SEN66_W / 2.0, SEN66_Y0 + SEN66_H / 2.0)
-        .rect(SEN66_W + 6.6, SEN66_H + 6.6)
+        .center(SEN66_X0 + 10.65, SEN66_Y0 + 6.75)
+        .rect(15.14, 8.14)
         .extrude(REAR_WALL_T + 2.0)
     )
-    body = body.cut(ret_patch_cut).union(ret_trimmed)
+    # 2. RH/T & gas sensor aperture (15.05 x 7.05 mm, rounded corners)
+    sen_rht_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=-1.0)
+        .center(SEN66_X0 + 10.70, SEN66_Y0 + 18.20)
+        .rect(15.05, 7.05)
+        .extrude(REAR_WALL_T + 2.0)
+        .edges("|Z")
+        .fillet(1.5)
+    )
+    # 3. Fan exhaust circle (D = 20.74 mm)
+    fan_cx, fan_cy = SEN66_X0 + 42.40, SEN66_Y0 + 12.80
+    sen_fan_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=-1.0)
+        .center(fan_cx, fan_cy)
+        .circle(20.74 / 2.0)
+        .extrude(REAR_WALL_T + 2.0)
+    )
+    body = body.cut(sen_pm_cut).cut(sen_rht_cut).cut(sen_fan_cut)
 
     # 2 thin protective crossbars flush on outer face (Z=0..1.4) across the 20.74 mm fan exhaust
-    fan_cx, fan_cy = SEN66_X0 + 42.40, SEN66_Y0 + 12.80
     bar1 = cq.Workplane("XY").workplane(offset=0.0).center(fan_cx, fan_cy).rect(22.0, 1.4).extrude(1.4)
     bar2 = cq.Workplane("XY").workplane(offset=0.0).center(fan_cx, fan_cy).rect(1.4, 22.0).extrude(1.4)
     body = body.union(bar1).union(bar2)
+
+    # Snug perimeter locating pocket (55.60 x 26.00 mm inner, 1.50 mm walls, 7.0 mm tall above REAR_WALL_T)
+    # Corner fillet R=1.5 mm stays strictly smaller than SEN66's R=2.8/4.3 mm corners so it never binds.
+    sen_pw = SEN66_W + 2.0 * SEN66_TOL
+    sen_ph = SEN66_H + 2.0 * SEN66_TOL
+    sen_wall_t = 1.50
+    sen_wall_h = 7.0
+    sen_p_out = (
+        cq.Workplane("XY")
+        .workplane(offset=REAR_WALL_T)
+        .center(SEN66_CX, SEN66_CY)
+        .rect(sen_pw + 2.0 * sen_wall_t, sen_ph + 2.0 * sen_wall_t)
+        .extrude(sen_wall_h)
+        .edges("|Z")
+        .fillet(3.0)
+    )
+    sen_p_in = (
+        cq.Workplane("XY")
+        .workplane(offset=REAR_WALL_T - 0.5)
+        .center(SEN66_CX, SEN66_CY)
+        .rect(sen_pw, sen_ph)
+        .extrude(sen_wall_h + 1.0)
+        .edges("|Z")
+        .fillet(1.5)
+    )
+    # Open clearance notch on +X wall (Y=20.5..37.5) for effortless 6-pin JST-GH plug & wire routing
+    sen_jst_gap = (
+        cq.Workplane("XY")
+        .workplane(offset=REAR_WALL_T + 2.0)
+        .center(SEN66_X0 + SEN66_W + SEN66_TOL + sen_wall_t / 2.0, SEN66_Y0 + 15.5)
+        .rect(sen_wall_t * 3.0, 17.0)
+        .extrude(sen_wall_h)
+    )
+    body = body.union(sen_p_out.cut(sen_p_in).cut(sen_jst_gap))
+
+    # Reinforcing buttress rib connecting bottom SEN66 M2 boss (Y=9.0) to bottom outer wall (Y=2.6)
+    sen_bot_rib = (
+        cq.Workplane("XY")
+        .workplane(offset=REAR_WALL_T)
+        .center(SEN66_CX, 5.8)
+        .rect(2.2, 6.4)
+        .extrude(14.0)
+    )
+    body = body.union(sen_bot_rib)
+
+    # 2x M2x3 heat-set insert bosses flanking SEN66 at Y=9.0 (bottom) and Y=43.6 (merged into thermal baffle)
+    for sx, sy in SEN66_BOSS_PTS:
+        body = add_z_insert_boss(
+            body, sx, sy, REAR_WALL_T, SEN66_BOSS_H,
+            SEN66_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=True
+        )
 
     # --- SFA40 Formaldehyde Breakout (Lower-Right): Open Rear Membrane Grill + Pocket + M2x3 Boss ---
     sfa_win_cx = SFA_X0 + 5.8
@@ -708,7 +770,31 @@ def build_button_plunger():
 
 
 # =============================================================================
-# 9. GENERATE & EXPORT ALL PARTS
+# 9. BUILD PART 6: SEN66 BOLT-DOWN HOLD-DOWN STRAP (2x M2x5/M2x6)
+# =============================================================================
+def build_sen66_retainer():
+    # Spans across the 25.60 mm short axis of SEN66 between SEN66_BOSS_PTS (Y=9.0 and Y=43.6 -> pitch 34.60 mm).
+    # Prints flat on Z=0 with zero supports; 1.2 mm top counterbores recess M2 screw heads below Z_split(43.6).
+    pitch = SEN66_BOSS_PTS[1][1] - SEN66_BOSS_PTS[0][1]   # 34.60 mm
+    strap_w = 8.0
+    strap_l = pitch + 7.0                                  # 41.60 mm
+    strap_t = 3.0
+    strap = (
+        cq.Workplane("XY")
+        .rect(strap_w, strap_l)
+        .extrude(strap_t)
+        .edges("|Z")
+        .fillet(3.5)
+    )
+    for dy in (-pitch / 2.0, pitch / 2.0):
+        thru = cq.Workplane("XY").workplane(offset=-1.0).center(0.0, dy).circle(M2_CLEAR_D / 2.0).extrude(strap_t + 2.0)
+        cbore = cq.Workplane("XY").workplane(offset=strap_t - 1.2).center(0.0, dy).circle(2.2).extrude(2.0)
+        strap = strap.cut(thru).cut(cbore)
+    return strap
+
+
+# =============================================================================
+# 10. GENERATE & EXPORT ALL PARTS
 # =============================================================================
 if __name__ == "__main__":
     print("Building Compact 119x84mm 15-deg Wedge Rear Housing...")
@@ -722,6 +808,8 @@ if __name__ == "__main__":
     sfa40_ret = build_sfa40_retainer()
     print("Building Button Plunger...")
     btn = build_button_plunger()
+    print("Building SEN66 Hold-Down Strap...")
+    sen66_ret = build_sen66_retainer()
 
     parts = {
         "01_rear_housing": rear,
@@ -729,6 +817,7 @@ if __name__ == "__main__":
         "03_display_retainer": disp_ret,
         "04_sfa40_retainer": sfa40_ret,
         "05_button_plunger_x2": btn,
+        "06_sen66_retainer": sen66_ret,
     }
 
     stl_dir = os.path.join(OUT_DIR, "stl")
