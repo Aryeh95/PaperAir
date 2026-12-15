@@ -12,12 +12,16 @@ all 5 enclosure parts PLUS every real reference CAD model in exact assembled coo
 import os
 import sys
 import cadquery as cq
+import numpy as np
+from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import build_enclosure as be
 
 REF_DIR = os.environ.get("PAPERAIR_REF_DIR", r"C:\Users\Aryeh\Documents\ee05 sen66")
 SCREEN_STEP = os.path.join(REF_DIR, "SCREEN.step")
+SIM_PNG = os.path.normpath(os.path.join(HERE, "..", "..", "preview", "ee05", "fresh.png"))
 OUT_STEP = os.path.join(REF_DIR, "enclosure_design", "EE05_SEN66_SFA40_Full_Assembly.step")
 
 print("Building compact enclosure parts...")
@@ -124,28 +128,112 @@ for label, a, b in [
     print(f"  {label:20s}: {v:.4f} mm^3")
 print(f"  Rear solids={len(rear.solids().vals())} valid={rear.val().isValid()} | Front solids={len(front.solids().vals())} valid={front.val().isValid()}")
 
-# --- Build full STEP Assembly ---
+# --- Build planar vector ePaper artwork from preview/ee05/fresh.png (800x480) ---
+def build_screen_artwork(png_path):
+    """Decompose the 4-level simulated ePaper PNG into crisp colored planar STEP faces."""
+    im = Image.open(png_path).convert("L")
+    a = np.array(im)  # (H, W) = (480, 800)
+    h, w = a.shape
+    black = a < 140
+    # 3x3 dilation to exclude 1-px anti-aliasing fringes from the chart-fill grey mask
+    p = np.pad(black, 1)
+    dil = (
+        p[:-2, :-2] | p[:-2, 1:-1] | p[:-2, 2:]
+        | p[1:-1, :-2] | p[1:-1, 1:-1] | p[1:-1, 2:]
+        | p[2:, :-2] | p[2:, 1:-1] | p[2:, 2:]
+    )
+    lightgrey = (a >= 140) & (a < 198) & (~dil)
+
+    def decompose(mask):
+        m = mask.copy()
+        rects = []
+        for y in range(h):
+            x = 0
+            row = m[y]
+            while x < w:
+                if not row[x]:
+                    x += 1
+                    continue
+                x1 = x
+                while x1 < w and row[x1]:
+                    x1 += 1
+                y1 = y + 1
+                while y1 < h and m[y1, x:x1].all():
+                    y1 += 1
+                m[y:y1, x:x1] = False
+                rects.append((x, y, x1, y1))
+                x = x1
+        return rects
+
+    dx, dy = be.WIN_W / w, be.WIN_H / h
+
+    def make_layer(rects, w_off):
+        faces = []
+        for x0, y0, x1, y1 in rects:
+            u0 = be.WIN_CU - be.WIN_W / 2.0 + x0 * dx
+            u1 = be.WIN_CU - be.WIN_W / 2.0 + x1 * dx
+            v1 = be.WIN_H / 2.0 - y0 * dy
+            v0 = be.WIN_H / 2.0 - y1 * dy
+            wire = cq.Wire.makePolygon(
+                [cq.Vector(u0, v0, w_off), cq.Vector(u1, v0, w_off),
+                 cq.Vector(u1, v1, w_off), cq.Vector(u0, v1, w_off)],
+                close=True,
+            )
+            faces.append(cq.Face.makeFromWires(wire))
+        comp = cq.Workplane(cq.Compound.makeCompound(faces))
+        return (
+            comp
+            .rotate((0, 0, 0), (1, 0, 0), -be.TILT_DEG)
+            .translate((0.0, be.FRONT_CY, be.FRONT_CZ))
+        )
+
+    r_k = decompose(black)
+    r_lg = decompose(lightgrey)
+    print(f"Built screen UI artwork from {os.path.basename(png_path)}: {len(r_k)} black + {len(r_lg)} grey faces")
+    w_glass = -be.FRONT_WALL_T
+    return (
+        make_layer([(0, 0, w, h)], w_glass + 0.03),
+        make_layer(r_lg, w_glass + 0.06),
+        make_layer(r_k, w_glass + 0.09),
+    )
+
+
+# --- Build full STEP Assembly (oriented standing upright on Z=0 desk, screen facing -Y Front) ---
+STAND = cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 90)
 assy = cq.Assembly(name="EE05_SEN66_SFA40_Compact_Wedge")
-assy.add(rear, name="01_rear_housing", color=cq.Color(0.24, 0.27, 0.32, 1.0))
-assy.add(front, name="02_front_bezel", color=cq.Color(0.90, 0.91, 0.93, 1.0))
-assy.add(disp_ret, name="03_display_retainer", color=cq.Color(0.45, 0.55, 0.65, 1.0))
-assy.add(sfa40_ret, name="04_sfa40_retainer", color=cq.Color(0.85, 0.45, 0.20, 1.0))
-assy.add(sen66_ret, name="06_sen66_retainer", color=cq.Color(0.85, 0.45, 0.20, 1.0))
+
+
+def add_standing(shape, name, color, loc=None):
+    full_loc = STAND if loc is None else (STAND * loc)
+    assy.add(shape, name=name, loc=full_loc, color=color)
+
+
+add_standing(rear, "01_rear_housing", cq.Color(0.24, 0.27, 0.32, 1.0))
+add_standing(front, "02_front_bezel", cq.Color(0.90, 0.91, 0.93, 1.0))
+add_standing(disp_ret, "03_display_retainer", cq.Color(0.45, 0.55, 0.65, 1.0))
+add_standing(sfa40_ret, "04_sfa40_retainer", cq.Color(0.85, 0.45, 0.20, 1.0))
+add_standing(sen66_ret, "06_sen66_retainer", cq.Color(0.85, 0.45, 0.20, 1.0))
 for i, bx in enumerate(be.EE05_BTN_XS, 1):
     loc = cq.Location(cq.Vector(bx, be.EE05_Y0 + be.EE05_H + 0.3, be.EE05_BTN_Z)) * cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -90)
-    assy.add(btn, name=f"05_button_plunger_{i}", loc=loc, color=cq.Color(0.85, 0.28, 0.22, 1.0))
+    add_standing(btn, f"05_button_plunger_{i}", cq.Color(0.85, 0.28, 0.22, 1.0), loc=loc)
 
-assy.add(screen_placed, name="comp_4_26_ePaper_SCREEN", color=cq.Color(0.18, 0.20, 0.24, 1.0))
-assy.add(sen66_placed, name="comp_Sensirion_SEN66", color=cq.Color(0.15, 0.16, 0.18, 1.0))
-assy.add(brk_placed, name="comp_Adafruit_6331_SEN6X_Breakout", color=cq.Color(0.10, 0.12, 0.16, 1.0))
-assy.add(ee05_placed, name="comp_Seeed_EE05_Board", color=cq.Color(0.10, 0.42, 0.24, 1.0))
-assy.add(sfa_pcb, name="comp_SFA40_Breakout_PCB", color=cq.Color(0.14, 0.52, 0.25, 1.0))
-assy.add(sfa_sensor_placed, name="comp_Sensirion_SFA40", color=cq.Color(0.88, 0.88, 0.86, 1.0))
+add_standing(screen_placed, "comp_4_26_ePaper_SCREEN", cq.Color(0.18, 0.20, 0.24, 1.0))
+if os.path.isfile(SIM_PNG):
+    ui_bg, ui_grey, ui_black = build_screen_artwork(SIM_PNG)
+    add_standing(ui_bg, "screen_ui_paper_bg", cq.Color(0.83, 0.85, 0.84, 1.0))
+    add_standing(ui_grey, "screen_ui_chart_fill", cq.Color(0.67, 0.69, 0.69, 1.0))
+    add_standing(ui_black, "screen_ui_ink", cq.Color(0.11, 0.12, 0.12, 1.0))
+
+add_standing(sen66_placed, "comp_Sensirion_SEN66", cq.Color(0.15, 0.16, 0.18, 1.0))
+add_standing(brk_placed, "comp_Adafruit_6331_SEN6X_Breakout", cq.Color(0.10, 0.12, 0.16, 1.0))
+add_standing(ee05_placed, "comp_Seeed_EE05_Board", cq.Color(0.10, 0.42, 0.24, 1.0))
+add_standing(sfa_pcb, "comp_SFA40_Breakout_PCB", cq.Color(0.14, 0.52, 0.25, 1.0))
+add_standing(sfa_sensor_placed, "comp_Sensirion_SFA40", cq.Color(0.88, 0.88, 0.86, 1.0))
 
 # CNC Kitchen Brass Heat-Set Inserts
 brass = cq.Color(0.83, 0.68, 0.28, 1.0)
 for i, (x, y) in enumerate(be.MAIN_M3_PTS, 1):
-    assy.add(ins_m3, name=f"insert_M3x5_7_front_{i}", loc=cq.Location(cq.Vector(x, y, be.z_split_at(y))), color=brass)
+    add_standing(ins_m3, f"insert_M3x5_7_front_{i}", brass, loc=cq.Location(cq.Vector(x, y, be.z_split_at(y))))
 
 for i, (u, v) in enumerate(be.DISP_RET_UVS, 1):
     ins_f = (
@@ -154,7 +242,7 @@ for i, (u, v) in enumerate(be.DISP_RET_UVS, 1):
         .rotate((0, 0, 0), (1, 0, 0), -be.TILT_DEG)
         .translate((0.0, be.FRONT_CY, be.FRONT_CZ))
     )
-    assy.add(ins_f, name=f"insert_M2x3_front_{i}", color=brass)
+    add_standing(ins_f, f"insert_M2x3_front_{i}", brass)
 
 ins_m2_top = ins_m2.rotate((0, 0, 0), (1, 0, 0), 180)
 rear_m2_pts = (
@@ -164,8 +252,10 @@ rear_m2_pts = (
     + [(x, y, be.REAR_WALL_T + be.EE05_STANDOFF_H, f"EE05_{i}") for i, (x, y) in enumerate(be.EE05_HOLES, 1)]
 )
 for x, y, z_top, label in rear_m2_pts:
-    assy.add(ins_m2_top, name=f"insert_M2x3_rear_{label}", loc=cq.Location(cq.Vector(x, y, z_top)), color=brass)
+    add_standing(ins_m2_top, f"insert_M2x3_rear_{label}", brass, loc=cq.Location(cq.Vector(x, y, z_top)))
 
+bb_stand = front.rotate((0, 0, 0), (1, 0, 0), 90).val().BoundingBox()
+print(f"Standing envelope: X=[{bb_stand.xmin:.1f},{bb_stand.xmax:.1f}] Y=[{bb_stand.ymin:.1f},{bb_stand.ymax:.1f}] Z=[{bb_stand.zmin:.1f},{bb_stand.zmax:.1f}]")
 print(f"Exporting full assembly STEP to {OUT_STEP} ...")
 assy.export(OUT_STEP)
 print(f"Done! Size: {os.path.getsize(OUT_STEP) / (1024*1024):.2f} MB")
