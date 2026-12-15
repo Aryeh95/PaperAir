@@ -176,7 +176,8 @@ SFA_H = 15.0
 SFA_TOL = 0.35
 SFA_X0 = 23.0          # PCB X in [23.0, 40.2], Y in [16.5, 31.5]
 SFA_Y0 = 16.5
-SFA_CLAMP_PT = (SFA_X0 + SFA_W + 4.0, SFA_Y0 + SFA_H / 2.0)
+SFA_BOSS_H = 3.85      # 0.15 mm clamping preload below cap(2.4)+PCB(1.6)=4.0 mm
+SFA_CLAMP_PT = (SFA_X0 + SFA_W / 2.0, SFA_Y0 - 6.0)  # Bottom (-Y) edge (31.6, 10.5), 100% clear of +X wires!
 
 
 # =============================================================================
@@ -437,13 +438,21 @@ def build_rear_housing():
         cq.Workplane("XY")
         .workplane(offset=REAR_WALL_T)
         .center(SFA_X0 + SFA_W + sfa_wall_t, sfa_cy)
-        .rect(sfa_wall_t * 3.0, 12.0)
+        .rect(sfa_wall_t * 3.0, 12.5)
         .extrude(6.0)
     )
-    body = body.union(sfa_p_out.cut(sfa_p_in).cut(sfa_wire_gap))
+    # Guided anti-rotation notch in bottom (-Y) pocket wall for 04_sfa40_retainer arm (7.0 mm wide)
+    sfa_clamp_notch = (
+        cq.Workplane("XY")
+        .workplane(offset=REAR_WALL_T + SFA_BOSS_H - 0.2)
+        .center(sfa_cx, SFA_Y0 - SFA_TOL - sfa_wall_t / 2.0)
+        .rect(7.6, sfa_wall_t * 3.0)
+        .extrude(4.0)
+    )
+    body = body.union(sfa_p_out.cut(sfa_p_in).cut(sfa_wire_gap).cut(sfa_clamp_notch))
 
     body = add_z_insert_boss(
-        body, SFA_CLAMP_PT[0], SFA_CLAMP_PT[1], REAR_WALL_T, 4.0,
+        body, SFA_CLAMP_PT[0], SFA_CLAMP_PT[1], REAR_WALL_T, SFA_BOSS_H,
         M2_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=True
     )
 
@@ -737,10 +746,12 @@ def place_display_retainer_world(ret_local):
 # 7. BUILD PART 4: SFA40 RETAINER CLIP
 # =============================================================================
 def build_sfa40_retainer():
+    # Mounted on bottom (-Y) boss at (31.6, 10.5); arm extends +Y through the guided pocket wall notch
+    # onto the center of the SFA40 PCB (Y=16.5..24.0), completely clear of the +X soldered wires.
     arm = (
         cq.Workplane("XY")
-        .center(-4.5, 0.0)
-        .rect(15.0, 7.0)
+        .center(0.0, 5.5)
+        .rect(7.0, 17.0)
         .extrude(2.4)
         .edges("|Z")
         .fillet(2.0)

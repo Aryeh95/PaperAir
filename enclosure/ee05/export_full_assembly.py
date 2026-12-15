@@ -110,6 +110,8 @@ for label, a, b in [
     ("SEN66Ret vs SEN66", sen66_ret, sen66_placed),
     ("SEN66Ret vs Front", sen66_ret, front),
     ("SEN66Ret vs DispRet", sen66_ret, disp_ret),
+    ("SFA40Ret vs Rear", sfa40_ret, rear),
+    ("SFA40Ret vs SFA40", sfa40_ret, sfa_pcb),
     ("SEN66 vs DispRet", sen66_placed, disp_ret),
     ("EE05 vs DispRet", top_ee05, disp_ret),
     ("6331 vs DispRet", brk_placed, disp_ret),
@@ -153,7 +155,7 @@ for i, (u, v) in enumerate(be.DISP_RET_UVS, 1):
 ins_m2_top = ins_m2.rotate((0, 0, 0), (1, 0, 0), 180)
 rear_m2_pts = (
     [(x, y, be.REAR_WALL_T + be.BRK_STANDOFF_H, f"6331_{i}") for i, (x, y) in enumerate(be.BRK_HOLES, 1)]
-    + [(be.SFA_CLAMP_PT[0], be.SFA_CLAMP_PT[1], be.REAR_WALL_T + 4.0, "SFA40")]
+    + [(be.SFA_CLAMP_PT[0], be.SFA_CLAMP_PT[1], be.REAR_WALL_T + be.SFA_BOSS_H, "SFA40")]
     + [(x, y, be.REAR_WALL_T + be.SEN66_BOSS_H, f"SEN66_{i}") for i, (x, y) in enumerate(be.SEN66_BOSS_PTS, 1)]
     + [(x, y, be.REAR_WALL_T + be.EE05_STANDOFF_H, f"EE05_{i}") for i, (x, y) in enumerate(be.EE05_HOLES, 1)]
 )
