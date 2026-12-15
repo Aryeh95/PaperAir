@@ -170,14 +170,22 @@ SEN66_BOSS_PTS = [
     ( 16.2, SEN66_STRAP_Y),    # Right M2x3 boss (between SEN66 +11.2 and SFA40 pocket wall +21.05)
 ]
 
-# Sensirion SFA40 Formaldehyde Breakout (17.2 x 15.0 mm) — Lower-Right
-SFA_W = 17.2
-SFA_H = 15.0
-SFA_TOL = 0.35
-SFA_X0 = 23.0          # PCB X in [23.0, 40.2], Y in [16.5, 31.5]
+# Sensirion SFA40 Formaldehyde Breakout (measured 17.0 x 14.7 mm) — Lower-Right
+# Measured stack-up: breakout PCB 1.0 mm + sensor sub-board 0.9 mm + white sensor body 1.9 mm = 3.8 mm total.
+# Breakout rests face-down on Z = 4.40 mm perimeter rails -> membrane sits at Z = 1.60 mm (0.80 mm clear of
+# Z = 0.00..0.80 mm outer grill ribs), PCB back sits at Z = 5.40 mm, clamp boss top at Z = 5.25 mm (0.15 mm preload).
+SFA_W = 17.0
+SFA_H = 14.7
+SFA_TOL = 0.20         # 0.20 mm/side snug pocket (17.40 x 15.10 mm)
+SFA_X0 = 23.0          # PCB X in [23.0, 40.0], Y in [16.5, 31.2]
 SFA_Y0 = 16.5
-SFA_BOSS_H = 3.85      # 0.15 mm clamping preload below cap(2.4)+PCB(1.6)=4.0 mm
-SFA_CLAMP_PT = (SFA_X0 + SFA_W / 2.0, SFA_Y0 - 6.0)  # Bottom (-Y) edge (31.6, 10.5), 100% clear of +X wires!
+SFA_SEAT_Z = 4.40      # World Z where breakout PCB front face rests (2.00 mm above REAR_WALL_T)
+SFA_PCB_T = 1.00       # Measured breakout PCB thickness
+SFA_SUB_T = 0.90       # Measured sensor sub-board thickness (1.9 mm total with breakout)
+SFA_CAP_T = 1.90       # Measured white sensor body height above sub-board (3.8 mm total)
+SFA_PCB_BACK_Z = SFA_SEAT_Z + SFA_PCB_T                # 5.40 mm
+SFA_BOSS_H = SFA_PCB_BACK_Z - 0.15 - REAR_WALL_T       # 2.85 mm above REAR_WALL_T (Z_top = 5.25 mm, 1.05 mm wall below insert)
+SFA_CLAMP_PT = (SFA_X0 + SFA_W / 2.0, SFA_Y0 - 6.0)    # Bottom (-Y) edge (31.6, 10.5), 100% clear of +X wires!
 
 
 # =============================================================================
@@ -402,54 +410,73 @@ def build_rear_housing():
             SEN66_BOSS_OD, M2_SHORT_HOLE_D, M2_SHORT_DEPTH, from_top=True
         )
 
-    # --- SFA40 Formaldehyde Breakout (Lower-Right): Open Rear Membrane Grill + Pocket + M2x3 Boss ---
-    sfa_win_cx = SFA_X0 + 5.8
-    sfa_win_cy = SFA_Y0 + 7.5
+    # --- SFA40 Formaldehyde Breakout (Lower-Right): Open Rear Membrane Grill + Stepped Pocket + M2x3 Boss ---
+    sfa_win_cx = SFA_X0 + 6.2
+    sfa_win_cy = SFA_Y0 + SFA_H / 2.0
     sfa_cut = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
         .center(sfa_win_cx, sfa_win_cy)
-        .rect(7.5, 9.5)
+        .rect(8.5, 10.5)
         .extrude(REAR_WALL_T + 2.0)
     )
     body = body.cut(sfa_cut)
-    for dy in (-2.2, 2.2):
-        rib = cq.Workplane("XY").workplane(offset=0.0).center(sfa_win_cx, sfa_win_cy + dy).rect(8.5, 1.0).extrude(1.1)
+    # 2 thin outer protective ribs at Z=0.0..0.8 mm (0.80 mm air gap in front of white PTFE membrane at Z=1.60 mm!)
+    for dy in (-2.4, 2.4):
+        rib = cq.Workplane("XY").workplane(offset=0.0).center(sfa_win_cx, sfa_win_cy + dy).rect(9.5, 1.0).extrude(0.8)
         body = body.union(rib)
 
     sfa_pw, sfa_ph = SFA_W + 2 * SFA_TOL, SFA_H + 2 * SFA_TOL
     sfa_cx, sfa_cy = SFA_X0 + SFA_W / 2.0, SFA_Y0 + SFA_H / 2.0
     sfa_wall_t = 1.6
+    sfa_wall_h = 4.4  # Z = 2.40 .. 6.80 mm (traps PCB back at Z = 5.40 mm by 1.40 mm)
     sfa_p_out = (
         cq.Workplane("XY")
         .workplane(offset=REAR_WALL_T)
         .center(sfa_cx, sfa_cy)
         .rect(sfa_pw + 2 * sfa_wall_t, sfa_ph + 2 * sfa_wall_t)
-        .extrude(5.2)
+        .extrude(sfa_wall_h)
     )
     sfa_p_in = (
         cq.Workplane("XY")
         .workplane(offset=REAR_WALL_T - 0.5)
         .center(sfa_cx, sfa_cy)
         .rect(sfa_pw, sfa_ph)
-        .extrude(6.0)
+        .extrude(sfa_wall_h + 1.0)
+    )
+    # Stepped internal seating rails (Z = 2.40 .. 4.40 mm) supporting the breakout PCB edges (1.1 mm on -Y/+Y,
+    # 0.85 mm on -X), leaving the center cavity (16.55 x 12.90 mm) and +X solder-pad edge completely open.
+    sfa_rail_h = SFA_SEAT_Z - REAR_WALL_T  # 2.00 mm
+    sfa_rails = (
+        cq.Workplane("XY")
+        .workplane(offset=REAR_WALL_T)
+        .center(sfa_cx, sfa_cy)
+        .rect(sfa_pw, sfa_ph)
+        .extrude(sfa_rail_h)
+        .cut(
+            cq.Workplane("XY")
+            .workplane(offset=REAR_WALL_T - 0.5)
+            .center(sfa_cx + 0.85, sfa_cy)
+            .rect(sfa_pw, sfa_ph - 2.2)
+            .extrude(sfa_rail_h + 1.0)
+        )
     )
     sfa_wire_gap = (
         cq.Workplane("XY")
-        .workplane(offset=REAR_WALL_T)
+        .workplane(offset=REAR_WALL_T + 1.0)
         .center(SFA_X0 + SFA_W + sfa_wall_t, sfa_cy)
         .rect(sfa_wall_t * 3.0, 12.5)
-        .extrude(6.0)
+        .extrude(sfa_wall_h)
     )
     # Guided anti-rotation notch in bottom (-Y) pocket wall for 04_sfa40_retainer arm (7.0 mm wide)
     sfa_clamp_notch = (
         cq.Workplane("XY")
-        .workplane(offset=REAR_WALL_T + SFA_BOSS_H - 0.2)
+        .workplane(offset=SFA_PCB_BACK_Z - 0.3)
         .center(sfa_cx, SFA_Y0 - SFA_TOL - sfa_wall_t / 2.0)
         .rect(7.6, sfa_wall_t * 3.0)
-        .extrude(4.0)
+        .extrude(3.0)
     )
-    body = body.union(sfa_p_out.cut(sfa_p_in).cut(sfa_wire_gap).cut(sfa_clamp_notch))
+    body = body.union(sfa_p_out.cut(sfa_p_in).union(sfa_rails).cut(sfa_wire_gap).cut(sfa_clamp_notch))
 
     body = add_z_insert_boss(
         body, SFA_CLAMP_PT[0], SFA_CLAMP_PT[1], REAR_WALL_T, SFA_BOSS_H,

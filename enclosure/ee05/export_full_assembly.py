@@ -24,7 +24,7 @@ print("Building compact enclosure parts...")
 rear = be.build_rear_housing()
 front = be.build_front_bezel_world()
 disp_ret = be.place_display_retainer_world(be.build_display_retainer())
-sfa40_ret = be.build_sfa40_retainer().translate((be.SFA_CLAMP_PT[0], be.SFA_CLAMP_PT[1], be.REAR_WALL_T + 4.0))
+sfa40_ret = be.build_sfa40_retainer().translate((be.SFA_CLAMP_PT[0], be.SFA_CLAMP_PT[1], be.SFA_PCB_BACK_Z))
 btn = be.build_button_plunger()
 sen66_ret_cx = 0.5 * (be.SEN66_BOSS_PTS[0][0] + be.SEN66_BOSS_PTS[1][0])
 sen66_ret = be.build_sen66_retainer().translate((sen66_ret_cx, be.SEN66_STRAP_Y, be.REAR_WALL_T + be.SEN66_D))
@@ -72,22 +72,29 @@ ee05_placed = ee05.translate((
     (be.REAR_WALL_T + be.EE05_STANDOFF_H) - eb_pcb.zmin,
 ))
 
-# 5. SFA40 Breakout (modeled PCB + metal cap)
+# 5. SFA40 Breakout (measured 3-layer stack: 1.0 mm PCB + 0.9 mm sub-board + 1.9 mm sensor = 3.8 mm total)
 sfa_pcb = (
     cq.Workplane("XY")
-    .workplane(offset=be.REAR_WALL_T + 2.4)
+    .workplane(offset=be.SFA_SEAT_Z)
     .center(be.SFA_X0 + be.SFA_W / 2.0, be.SFA_Y0 + be.SFA_H / 2.0)
     .rect(be.SFA_W, be.SFA_H)
-    .extrude(1.6)
+    .extrude(be.SFA_PCB_T)
+)
+sfa_sub = (
+    cq.Workplane("XY")
+    .workplane(offset=be.SFA_SEAT_Z - be.SFA_SUB_T)
+    .center(be.SFA_X0 + 6.2, be.SFA_Y0 + be.SFA_H / 2.0)
+    .rect(10.5, 11.5)
+    .extrude(be.SFA_SUB_T)
 )
 sfa_cap = (
     cq.Workplane("XY")
-    .workplane(offset=be.REAR_WALL_T)
-    .center(be.SFA_X0 + 5.8, be.SFA_Y0 + 7.5)
-    .rect(10.0, 12.6)
-    .extrude(2.4)
+    .workplane(offset=be.SFA_SEAT_Z - be.SFA_SUB_T - be.SFA_CAP_T)
+    .center(be.SFA_X0 + 6.2, be.SFA_Y0 + be.SFA_H / 2.0)
+    .rect(7.2, 8.2)
+    .extrude(be.SFA_CAP_T)
     .edges("|Z")
-    .fillet(1.2)
+    .fillet(0.6)
 )
 
 # --- Boolean Interference Verification ---
@@ -112,6 +119,9 @@ for label, a, b in [
     ("SEN66Ret vs DispRet", sen66_ret, disp_ret),
     ("SFA40Ret vs Rear", sfa40_ret, rear),
     ("SFA40Ret vs SFA40", sfa40_ret, sfa_pcb),
+    ("Rear vs SFA40 PCB", rear, sfa_pcb),
+    ("Rear vs SFA40 Sub", rear, sfa_sub),
+    ("Rear vs SFA40 Cap", rear, sfa_cap),
     ("SEN66 vs DispRet", sen66_placed, disp_ret),
     ("EE05 vs DispRet", top_ee05, disp_ret),
     ("6331 vs DispRet", brk_placed, disp_ret),
@@ -136,7 +146,8 @@ assy.add(sen66_placed, name="comp_Sensirion_SEN66", color=cq.Color(0.15, 0.16, 0
 assy.add(brk_placed, name="comp_Adafruit_6331_SEN6X_Breakout", color=cq.Color(0.10, 0.12, 0.16, 1.0))
 assy.add(ee05_placed, name="comp_Seeed_EE05_Board", color=cq.Color(0.10, 0.42, 0.24, 1.0))
 assy.add(sfa_pcb, name="comp_SFA40_Breakout_PCB", color=cq.Color(0.14, 0.52, 0.25, 1.0))
-assy.add(sfa_cap, name="comp_SFA40_Sensor_Cap", color=cq.Color(0.76, 0.78, 0.80, 1.0))
+assy.add(sfa_sub, name="comp_SFA40_Sensor_SubPCB", color=cq.Color(0.18, 0.62, 0.30, 1.0))
+assy.add(sfa_cap, name="comp_SFA40_Sensor_Body", color=cq.Color(0.88, 0.88, 0.86, 1.0))
 
 # CNC Kitchen Brass Heat-Set Inserts
 brass = cq.Color(0.83, 0.68, 0.28, 1.0)
