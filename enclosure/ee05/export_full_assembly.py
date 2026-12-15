@@ -34,6 +34,7 @@ screen = cq.importers.importStep(SCREEN_STEP)
 sen66 = cq.importers.importStep(os.path.join(REF_DIR, "PS_CD_SEN6x_D1.STEP"))
 brk6331 = cq.importers.importStep(os.path.join(REF_DIR, "6331 SEN6X Breakout.step"))
 ee05 = cq.importers.importStep(os.path.join(REF_DIR, "XIAO ePaper Display Board EE05.step"))
+sfa40_step = cq.importers.importStep(os.path.join(REF_DIR, "STEP_file_SFA40.stp"))
 ins_m3 = cq.importers.importStep(os.path.join(REF_DIR, "M3_Standard.step"))
 ins_m2 = cq.importers.importStep(os.path.join(REF_DIR, "M2_Short.step"))
 
@@ -72,29 +73,23 @@ ee05_placed = ee05.translate((
     (be.REAR_WALL_T + be.EE05_STANDOFF_H) - eb_pcb.zmin,
 ))
 
-# 5. SFA40 Breakout (measured 3-layer stack: 1.0 mm PCB + 0.9 mm sub-board + 1.9 mm sensor = 3.8 mm total)
+# 5. Real Sensirion STEP_file_SFA40.stp (10.0 x 13.0 x 2.40 mm) + measured 17.0 x 14.7 x 1.0 mm breakout PCB
+# Rotate 90 deg around Z (10.0 along X, 13.0 along Y), flip 180 deg around X so white membrane faces -Z (rear window),
+# and place sub-board top step (Z_step=1.00) flush on SFA_PLAT_Z = 3.40 mm (sub-board at Z=3.40..4.36, membrane at Z=1.96).
+sfa_sensor_rot = sfa40_step.rotate((0, 0, 0), (0, 0, 1), 90).rotate((0, 0, 0), (1, 0, 0), 180)
+sfa_sb = sfa_sensor_rot.val().BoundingBox()
+# After flip: zmax = -0.04 (sub-board back against breakout PCB), zmin = -2.44 (membrane), step at z = -1.00 -> move step to SFA_PLAT_Z
+sfa_sensor_placed = sfa_sensor_rot.translate((
+    be.SFA_WIN_CX - 0.5 * (sfa_sb.xmin + sfa_sb.xmax),
+    be.SFA_WIN_CY - 0.5 * (sfa_sb.ymin + sfa_sb.ymax),
+    be.SFA_PLAT_Z + 1.00,
+))
 sfa_pcb = (
     cq.Workplane("XY")
-    .workplane(offset=be.SFA_SEAT_Z)
+    .workplane(offset=be.SFA_PLAT_Z + be.SFA_SUB_T)
     .center(be.SFA_X0 + be.SFA_W / 2.0, be.SFA_Y0 + be.SFA_H / 2.0)
     .rect(be.SFA_W, be.SFA_H)
     .extrude(be.SFA_PCB_T)
-)
-sfa_sub = (
-    cq.Workplane("XY")
-    .workplane(offset=be.SFA_SEAT_Z - be.SFA_SUB_T)
-    .center(be.SFA_X0 + 6.2, be.SFA_Y0 + be.SFA_H / 2.0)
-    .rect(10.5, 11.5)
-    .extrude(be.SFA_SUB_T)
-)
-sfa_cap = (
-    cq.Workplane("XY")
-    .workplane(offset=be.SFA_SEAT_Z - be.SFA_SUB_T - be.SFA_CAP_T)
-    .center(be.SFA_X0 + 6.2, be.SFA_Y0 + be.SFA_H / 2.0)
-    .rect(7.2, 8.2)
-    .extrude(be.SFA_CAP_T)
-    .edges("|Z")
-    .fillet(0.6)
 )
 
 # --- Boolean Interference Verification ---
@@ -120,8 +115,7 @@ for label, a, b in [
     ("SFA40Ret vs Rear", sfa40_ret, rear),
     ("SFA40Ret vs SFA40", sfa40_ret, sfa_pcb),
     ("Rear vs SFA40 PCB", rear, sfa_pcb),
-    ("Rear vs SFA40 Sub", rear, sfa_sub),
-    ("Rear vs SFA40 Cap", rear, sfa_cap),
+    ("Rear vs Real SFA40", rear, sfa_sensor_placed),
     ("SEN66 vs DispRet", sen66_placed, disp_ret),
     ("EE05 vs DispRet", top_ee05, disp_ret),
     ("6331 vs DispRet", brk_placed, disp_ret),
@@ -146,8 +140,7 @@ assy.add(sen66_placed, name="comp_Sensirion_SEN66", color=cq.Color(0.15, 0.16, 0
 assy.add(brk_placed, name="comp_Adafruit_6331_SEN6X_Breakout", color=cq.Color(0.10, 0.12, 0.16, 1.0))
 assy.add(ee05_placed, name="comp_Seeed_EE05_Board", color=cq.Color(0.10, 0.42, 0.24, 1.0))
 assy.add(sfa_pcb, name="comp_SFA40_Breakout_PCB", color=cq.Color(0.14, 0.52, 0.25, 1.0))
-assy.add(sfa_sub, name="comp_SFA40_Sensor_SubPCB", color=cq.Color(0.18, 0.62, 0.30, 1.0))
-assy.add(sfa_cap, name="comp_SFA40_Sensor_Body", color=cq.Color(0.88, 0.88, 0.86, 1.0))
+assy.add(sfa_sensor_placed, name="comp_Sensirion_SFA40", color=cq.Color(0.88, 0.88, 0.86, 1.0))
 
 # CNC Kitchen Brass Heat-Set Inserts
 brass = cq.Color(0.83, 0.68, 0.28, 1.0)
