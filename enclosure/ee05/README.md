@@ -1,11 +1,11 @@
-# EE05 + 4.26" ePaper + SEN66 + SFA40 Desktop Enclosure
+# EE05 + 4.26" ePaper + SEN66 + SFA40 Compact 15° Wedge Enclosure
 
-15°-tilted, support-free 3D-printable desktop enclosure for PaperAir running on the **Seeed Studio XIAO ePaper Display Board EE05** with:
+Compact **119 × 84 mm** (Seeed-matched slim bezels) 15°-tilted, support-free 3D-printable desktop wedge enclosure for PaperAir running on the **Seeed Studio XIAO ePaper Display Board EE05** with:
 
 - Seeed Studio 4.26" ePaper panel (`GDEQ0426T82`, 800×480) + included 24-pin FPC coupler & extension ribbon
-- Sensirion SEN66 (tool-less snap-fit integrated directly from Sensirion's `SEN6x_Example_Retainer.STEP`)
-- Adafruit 6331 SEN6x Breakout
-- Sensirion SFA40 formaldehyde breakout (face-down over a dedicated open rear membrane grill)
+- Custom **PaperAir EE05 B2B Sensor Carrier PCB** ([`../../hardware/ee05_sensor_board/`](../../hardware/ee05_sensor_board)) snapped directly onto the XIAO ESP32-S3 Plus 30-pin B2B header, anchored over two printed `4.24 mm` M2 spacers (`07_carrier_spacer_x2`)
+- Sensirion SEN66 (lower zone, snug `55.10 × 25.50 mm` pocket with asymmetric corner radii + exact 5-aperture rear shroud/windows + bolt-down hold-down strap with 2× M2×3 inserts)
+- Sensirion SFA40 formaldehyde breakout (lower zone, face-down over a dedicated open rear membrane grill)
 
 ## Printable Parts (`stl/` and `step/`)
 
@@ -16,17 +16,17 @@
 | `03_display_retainer` | 1 | Flat back down (`Z = 0`) | None |
 | `04_sfa40_retainer` | 1 | Flat | None |
 | `05_button_plunger_x2` | 2 | Flange down | None |
-
-> **Material tip:** PETG, ABS, or ASA is recommended for `01_rear_housing` so the integrated SEN66 snap-fit clips flex cleanly without delaminating.
+| `06_sen66_retainer` | 1 | Flat (`Z = 0`, counterbores up) | None |
+| `07_carrier_spacer_x2` | 2 | Flat (`Z = 0`) | None |
 
 ## Hardware BOM (CNC Kitchen Heat-Set Inserts)
 
 - **4× M3×5.7 inserts** (`Ø4.0 mm` hole, `6.8 mm` depth) in `02_front_bezel` + **4× M3×30–35 mm flat-head (countersunk, DIN 7991 / ISO 10642) screws** from the rear
-- **14× M2×3 inserts** (`Ø3.2 mm` hole, `4.2 mm` depth) + **M2×5–6 mm screws**:
-  - 5× in `02_front_bezel` for `03_display_retainer`
-  - 4× in `01_rear_housing` for the EE05 board
-  - 4× in `01_rear_housing` for the Adafruit 6331 breakout
-  - 1× in `01_rear_housing` for `04_sfa40_retainer`
+- **11× M2×3 inserts** (`Ø3.2 mm` hole, `4.2 mm` depth):
+  - 4× in `02_front_bezel` for `03_display_retainer` (`M2×5–6 mm` screws)
+  - 4× in `01_rear_housing` for the EE05 board (`2× M2×5–6 mm` on top holes + `2× M2×10 mm` through the B2B carrier PCB, `07_carrier_spacer_x2`, and EE05 lower holes)
+  - 2× in `01_rear_housing` for `06_sen66_retainer` (`M2×5–6 mm` screws)
+  - 1× in `01_rear_housing` for `04_sfa40_retainer` (`M2×5–6 mm` screw)
 
 ## Controls (Top Face)
 
@@ -35,11 +35,7 @@
 
 ## Regenerating the parts
 
-`build_enclosure.py` (CadQuery) writes `stl/` and `step/` next to itself. It needs Sensirion's
-`SEN6x_Example_Retainer.STEP`, which isn't in this repository: put it in `enclosure/ee05/ref/`
-(ignored by git) or set `PAPERAIR_REF_DIR` to its folder. `export_full_assembly.py` also reads the
-panel, SEN66, breakout, EE05 and insert models from the same folder, for a full assembly STEP
-that stays out of git.
+`build_enclosure.py` (CadQuery) is completely self-contained and writes `stl/` and `step/` next to itself. `export_full_assembly.py` optionally reads the panel, SEN66, breakout, EE05, and insert reference STEP models from `PAPERAIR_REF_DIR` to export a full assembly STEP (kept out of git).
 
 ## Flashing Firmware
 
