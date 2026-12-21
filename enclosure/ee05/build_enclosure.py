@@ -153,6 +153,8 @@ BAFFLE_Y = 45.0
 BAFFLE_H = 22.0        # Z = 2.4 .. 24.4 (clears front bezel split plane Z_split(45) = 28.0!)
 NOTCH_X, NOTCH_W = 1.5, 15.0   # cable notch, X = -6..9
 NOTCH_Z0 = 8.0                 # just below the bottom of the carrier's J2 socket
+SFA_NOTCH_X, SFA_NOTCH_W = 22.0, 8.0   # SFA40 wires, X = 18..26
+SFA_NOTCH_Z0 = 13.0                    # they leave the carrier's front face at Z = 14.25
 
 # --- LOWER ZONE (below thermal baffle: SEN66 + SFA40 only!) ---
 # Sensirion SEN66 (55.20 x 25.60 x 21.30 mm) — Lower-Left, snug locating pocket + 2x M2x3 horizontal strap
@@ -493,7 +495,7 @@ def build_rear_housing():
         .rect(OUTER_W - 2 * WALL_T - 1.0, 1.8)
         .extrude(BAFFLE_H)
     )
-    # Cable notch for the SEN66 (6-pin JST-GH) and SFA40 wires, right under the carrier's J2
+    # Cable notch for the SEN66 (6-pin JST-GH), right under the carrier's J2
     # (X = -3.2..6.1, Z = 8.5..12.65), so the cable drops straight through without bending around it.
     # Open towards the front, so the plugged-in cable can be laid in.
     wire_notch = (
@@ -503,7 +505,16 @@ def build_rear_housing():
         .rect(NOTCH_W, 4.0)
         .extrude(REAR_WALL_T + BAFFLE_H - NOTCH_Z0 + 1.0)
     )
-    body = body.union(baffle.cut(wire_notch))
+    # A second notch for the SFA40's 4 wires, on the straight line from the carrier's J3 pads
+    # (X = -2.4..5.3, Y = 68) to the wire side of the SFA40 breakout (X = 40, Y = 24).
+    sfa_wire_notch = (
+        cq.Workplane("XY")
+        .workplane(offset=SFA_NOTCH_Z0)
+        .center(SFA_NOTCH_X, BAFFLE_Y)
+        .rect(SFA_NOTCH_W, 4.0)
+        .extrude(REAR_WALL_T + BAFFLE_H - SFA_NOTCH_Z0 + 1.0)
+    )
+    body = body.union(baffle.cut(wire_notch).cut(sfa_wire_notch))
 
     # --- UPPER ZONE: Seeed EE05 Board (4x M2x3 Standoffs) ---
     for bx, by in EE05_HOLES:

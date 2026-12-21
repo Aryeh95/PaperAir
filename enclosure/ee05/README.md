@@ -30,7 +30,8 @@ Compact **119 × 84 mm** (Seeed-matched slim bezels) 15°-tilted, support-free 3
 
 ## Assembly notes
 
-- Plug the SEN66 cable into the carrier before screwing the carrier down, then lay it in the notch in the baffle below the socket.
+- Plug the SEN66 cable into the carrier before screwing the carrier down, then lay it in the wide notch in the baffle, right below the socket.
+- The SFA40's wires go through the narrower notch to the right of it.
 - Trim the SFA40 wires' solder joints flush on the carrier: the display ribbon runs underneath.
 - The sensors breathe through the back: leave a couple of centimetres between it and a wall.
 
