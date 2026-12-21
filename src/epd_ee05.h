@@ -15,9 +15,18 @@ constexpr int8_t  kPinMiso = -1;  // GPIO8 is KEY3 on EE05
 constexpr uint8_t kPinMosi = 9;
 constexpr uint8_t kPinPwr  = 43;  // Panel & extension 3V3 load switch
 
-// I2C on EE05 extension port / XIAO D4 & D5
-constexpr uint8_t kPinSda  = 5;
-constexpr uint8_t kPinScl  = 6;
+// Sensor I2C + LDO enable.
+// Default: PaperAir EE05 B2B Sensor Carrier (hardware/ee05_sensor_board/) on the XIAO 30-pin B2B port.
+// Add -DEE05_EXT_I2C to build_flags if wiring sensors to the EE05 D4/D5 extension header instead.
+#if defined(EE05_EXT_I2C)
+constexpr uint8_t kPinSda    = 5;
+constexpr uint8_t kPinScl    = 6;
+constexpr int8_t  kPinSensEn = -1;
+#else
+constexpr uint8_t kPinSda    = 17;
+constexpr uint8_t kPinScl    = 18;
+constexpr int8_t  kPinSensEn = 16;  // Carrier U1 3.3 V LDO enable (100k pull-up on PCB; active HIGH)
+#endif
 
 // Accessible top-edge user buttons on EE05 (+Y edge, active LOW with external 10k pull-ups)
 constexpr uint8_t kPinBtnRefresh = 3;  // KEY2 (left top button)  -> Refresh (hold 3s = Setup AP)

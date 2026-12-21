@@ -624,10 +624,15 @@ void setup() {
   Serial.begin(115200);
   pinMode(epd_ee05::kPinBtnRefresh, INPUT_PULLUP);
   pinMode(epd_ee05::kPinBtnPage, INPUT_PULLUP);
-  // Power on the panel & extension 3V3 rail first, then start I2C on GPIO5/6
+  if (epd_ee05::kPinSensEn >= 0) {
+    pinMode(epd_ee05::kPinSensEn, OUTPUT);
+    digitalWrite(epd_ee05::kPinSensEn, HIGH);
+  }
+  // Power on the panel & extension 3V3 rail first (also gives sensors time to finish POR), then start I2C
   setup_display();
   Wire.begin(epd_ee05::kPinSda, epd_ee05::kPinScl, 100000);
-  Serial.printf("PaperAir %s (EE05, built %s) starting\n", kVersion, kBuild);
+  Serial.printf("PaperAir %s (EE05, I2C SDA=%u SCL=%u, built %s) starting\n", kVersion, epd_ee05::kPinSda,
+                epd_ee05::kPinScl, kBuild);
 #else
   auto cfg = M5.config();
   cfg.clear_display = false;  // the first screen does a full refresh anyway

@@ -50,32 +50,32 @@ They're all in [`lib/air/src/advice.h`](lib/air/src/advice.h) if you'd like to c
 ## Hardware
 
 - **Seeed Studio XIAO ePaper Display Board EE05** (XIAO ESP32-S3 Plus, 16 MB flash, 8 MB octal PSRAM) + **Seeed 4.26" 800×480 e-paper panel** (Good Display `GDEQ0426T82`, 4 native greys + 5 calibrated checkerboard mixes), or **M5Stack PaperDIY** (K159-B, 4.7" 960×540).
-- **Sensirion SEN66** (with an Adafruit 6331 SEN6x breakout): PM1 to PM10, CO₂, VOC and NOx index, temperature and humidity.
+- **PaperAir EE05 B2B Sensor Carrier** ([`hardware/ee05_sensor_board/`](hardware/ee05_sensor_board)): custom 2-layer PCB (single-sided JLCPCB Economic PCBA) that plugs into the XIAO ESP32-S3 Plus 30-pin B2B header with a dedicated 3.3 V 500 mA sensor LDO, 4.7 kΩ I2C pull-ups, JST-GH socket for the SEN66, and 1×4 header for the SFA40. *(Alternatively, wire an Adafruit 6331 breakout to the EE05 D4/D5 extension port and build with `-DEE05_EXT_I2C`.)*
+- **Sensirion SEN66**: PM1 to PM10, CO₂, VOC and NOx index, temperature and humidity.
 - **Sensirion SFA40** (optional): formaldehyde. PaperAir finds it at startup. Without one, the
   formaldehyde reading and its chart are left out.
 
 Both sensors share the board's I2C bus:
 
-| EE05 (XIAO / Ext Port) | PaperDIY | SEN66 | SFA40 |
-|---|---|---|---|
-| 3V3 | 3V3 | VDD | VDD |
-| GND | GND | GND | GND |
-| GPIO5 (D4 / SDA) | G41 (SDA) | SDA | SDA |
-| GPIO6 (D5 / SCL) | G42 (SCL) | SCL | SCL |
+| EE05 (B2B Carrier, default) | EE05 (`-DEE05_EXT_I2C`) | PaperDIY | SEN66 | SFA40 |
+|---|---|---|---|---|
+| 3V3 (`U1` LDO, `GPIO16` EN) | 3V3 | 3V3 | VDD | VDD |
+| GND | GND | GND | GND | GND |
+| GPIO17 (SDA) | GPIO5 (D4 / SDA) | G41 (SDA) | SDA | SDA |
+| GPIO18 (SCL) | GPIO6 (D5 / SCL) | G42 (SCL) | SCL | SCL |
 
-The addresses don't clash (SEN66 `0x6B`, SFA40 `0x5D`). The SEN66 has a fan and a CO₂ sensor, so it draws more current than most I2C parts—power it from a 3.3 V supply pin, not a GPIO.
+The addresses don't clash (SEN66 `0x6B`, SFA40 `0x5D`). The SEN66 has a fan and a CO₂ sensor, so it draws more current than most I2C parts—power it from a 3.3 V supply rail (the B2B carrier's dedicated LDO or a 3.3 V supply pin), not a GPIO.
 
-Pull-ups: the PaperDIY's bus already has them. The EE05 and the XIAO have none, so on the EE05
-the bus needs them from elsewhere: the Adafruit SEN6x breakout's 10 kΩ ones are enough, or add
-4.7 kΩ from SDA and SCL to 3.3 V.
+Pull-ups: both the B2B carrier (4.7 kΩ) and the PaperDIY already have them. If using `-DEE05_EXT_I2C` on the EE05's D4/D5 header, provide external pull-ups (e.g., an Adafruit SEN6x breakout's 10 kΩ ones or 4.7 kΩ to 3.3 V).
 
 ### Enclosures
 
 EE05:
-- **15° desktop enclosure** ([`enclosure/ee05/`](enclosure/ee05)): support-free 3D-printable angled
-  tabletop monitor for the 4.26" panel and the EE05 (flush left-side USB-C and top `REFRESH` and
-  `PAGE` button plungers), with an integrated Sensirion SEN66 snap-fit retainer, the Adafruit 6331
-  breakout and an SFA40 membrane grille, using CNC Kitchen `M3×5.7` and `M2×3` heat-set inserts.
+- **15° desktop enclosure** ([`enclosure/ee05/`](enclosure/ee05)): support-free 119×84 mm 3D-printable
+  angled tabletop monitor for the 4.26" panel, EE05, and B2B sensor carrier (flush left-side USB-C,
+  45° teardrop top `REFRESH` and `PAGE` button guides, exact 5-aperture SEN66 rear shroud/windows,
+  bolt-down SEN66 strap, and SFA40 membrane grill), using CNC Kitchen `M3×5.7` and `M2×3` heat-set
+  inserts.
 - **Back for Seeed's frame** ([`enclosure/`](enclosure), `make_ee05_case.py`): one printed back behind
   the frame from Seeed's EN05 kit.
 
