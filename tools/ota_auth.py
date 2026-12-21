@@ -1,4 +1,4 @@
-# PlatformIO upload script for paperdiy-ota: streams firmware.bin to http://<host>/update.
+# PlatformIO upload script for ee05-ota and paperdiy-ota: streams firmware.bin to http://<host>/update.
 # Uses HTTP POST rather than espota so uploads work across IoT VLANs and host firewalls.
 # PAPERAIR_PASSWORD in the environment wins; otherwise WEB_PASSWORD from include/secrets.h.
 # PAPERAIR_HOST replaces paperair.local when mDNS doesn't resolve on this computer.

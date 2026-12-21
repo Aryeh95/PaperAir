@@ -70,7 +70,7 @@ void ota_begin(const String &password, std::function<void()> before_restart) {
   if (started) return;
   started = true;
   configure_ota(password);
-  Serial.println("OTA: ready on port 3232 (pio run -e paperdiy-ota -t upload)");
+  Serial.println("OTA: ready on port 3232");
 }
 
 void ota_set_password(const String &password) {
