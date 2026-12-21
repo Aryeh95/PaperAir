@@ -1,6 +1,6 @@
 #pragma once
 // The SEN66 (particles, CO2, VOC, NOx, temperature, humidity) and the optional SFA40
-// (formaldehyde), on I2C: M5Unified's In_I2C on PaperDIY, or Arduino Wire (GPIO5/6) on EE05.
+// (formaldehyde), on I2C: M5Unified's In_I2C on PaperDIY, or Arduino Wire on EE05.
 #if defined(BOARD_XIAO_EE05)
 #include <Wire.h>
 using SensorI2C = TwoWire;
@@ -30,8 +30,12 @@ class SensirionDevice {
 class Sen66 {
  public:
   explicit Sen66(SensorI2C &bus) : dev_(bus, 0x6B) {}
-  bool begin();                       // false if there's no SEN66
+  // Starts measuring; false if there's no SEN66. With `voc_state`, the VOC algorithm carries on from
+  // that state instead of learning the room again.
+  bool begin(const uint16_t *voc_state = nullptr);
   bool read(air::Sen66Values &out);   // true when a new reading came in (once a second)
+  bool voc_state(uint16_t out[4]);    // what the VOC algorithm has learnt so far
+  bool status(uint32_t &out);         // the fault flags since the last call (air::sen66_fault)
   bool started() const { return started_; }
   void reset() { started_ = false; }
 

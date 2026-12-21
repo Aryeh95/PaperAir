@@ -69,6 +69,23 @@ inline Sen66Values decode_sen66(const uint16_t w[9]) {
   return s;
 }
 
+// The SEN66's device status register ("read and clear", command 0xD210), in plain words: what is
+// wrong, or "" when all is well. The first word holds bits 31-16, the second bits 15-0.
+inline const char *sen66_fault(uint32_t status) {
+  if (status & (1UL << 4)) return "fan";
+  if (status & (1UL << 11)) return "particle sensor";
+  if (status & (1UL << 9)) return "CO₂ sensor";
+  if (status & (1UL << 7)) return "gas sensor";
+  if (status & (1UL << 6)) return "temperature sensor";
+  if (status & (1UL << 21)) return "fan speed";
+  return "";
+}
+
+// Whether a VOC algorithm state saved `age_s` seconds ago may be given back to the SEN66. It is
+// meant for short interruptions only: after a longer one the room has changed and it is better to
+// learn it afresh.
+inline bool voc_state_usable(int64_t age_s) { return age_s >= 0 && age_s <= 10 * 60; }
+
 struct Sfa40Values {
   float hcho;  // ppb, NAN while warming up or out of spec
   float humidity, temperature;

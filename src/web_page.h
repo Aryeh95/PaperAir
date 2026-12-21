@@ -86,7 +86,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 <div class="two"><div><h2>Outside</h2><div class="card" id="outside"></div></div>
 <div><h2>Device</h2><div class="card"><div class="kv" id="device"></div>
 <div class="btns" style="margin-top:16px"><button class="btn p sm" onclick="act('refresh')">Refresh screen</button><button class="btn sm" onclick="act('page')">Switch page</button>
-<a class="btn sm" href="/history.csv">Download CSV</a><button class="btn sm danger" onclick="if(confirm('Restart the PaperDIY?'))act('restart')">Restart</button></div></div></div></div>
+<a class="btn sm" href="/history.csv">Download CSV</a><button class="btn sm danger" onclick="if(confirm('Restart PaperAir?'))act('restart')">Restart</button></div></div></div></div>
 <footer>PaperAir · <span id="ver"></span> · <a href="/api/now" class="muted">JSON API</a></footer>
 </main><script>
 const M=[["co2","CO₂","ppm",0],["pm25","PM2.5","µg/m³",1],["pm10","PM10","µg/m³",1],["pm1","PM1","µg/m³",1],["voc","VOC","index",0],["nox","NOx","index",0],["hcho","HCHO","ppb",0],["temp","Temperature","",1],["humidity","Humidity","%",0]];
@@ -176,7 +176,7 @@ input[type=file]{padding:8px}
 <label>Address</label><div class="seg"><label><input type="radio" name="ipmode" value="dhcp" %DHCP_SEL% onchange="ipm()"><span>Automatic (DHCP)</span></label><label><input type="radio" name="ipmode" value="static" %STATIC_SEL% onchange="ipm()"><span>Static IP</span></label></div>
 <div id="static"><div class="row"><div><label>IP address</label><input name="ip" inputmode="decimal" value="%IP%" placeholder="192.168.1.50"></div><div><label>Subnet mask</label><input name="mask" inputmode="decimal" value="%MASK%" placeholder="255.255.255.0"></div>
 <div><label>Gateway (router)</label><input name="gw" inputmode="decimal" value="%GW%" placeholder="192.168.1.1"></div><div><label>DNS server</label><input name="dns" inputmode="decimal" value="%DNS%" placeholder="same as gateway"></div></div>
-<p class="hint">Reserve the address in your router too, so DHCP never hands it to something else. With DHCP, http://paperair.local/ finds the PaperDIY whatever its address.</p></div></div>
+<p class="hint">Reserve the address in your router too, so DHCP never hands it to something else. With DHCP, http://paperair.local/ finds PaperAir whatever its address.</p></div></div>
 <h2>Outdoor air</h2><div class="card">
 <label>PurpleAir read key</label><div class="pw"><input type="password" name="pa_key" placeholder="%PA_PH%" autocomplete="new-password"><button type="button" onclick="tog(this)">Show</button></div>
 <div class="row"><div><label>Sensor index</label><input name="pa_idx" inputmode="numeric" value="%PA_IDX%"></div><div><label>Backup sensor (0 = none)</label><input name="pa_bak" inputmode="numeric" value="%PA_BAK%"></div></div>
@@ -221,7 +221,7 @@ input[type=file]{padding:8px}
 <script>
 document.querySelectorAll("select[data-v]").forEach(s=>s.value=s.dataset.v);
 function ipm(){document.getElementById("static").style.display=document.querySelector("[name=ipmode]:checked").value=="static"?"":"none"}ipm();
-function upload(){const f=document.getElementById("fw").files[0];if(!f){alert("Pick a firmware.bin first.");return}if(!confirm("Install "+f.name+" ("+Math.round(f.size/1024)+" KB)? The PaperDIY restarts afterwards."))return;
+function upload(){const f=document.getElementById("fw").files[0];if(!f){alert("Pick a firmware.bin first.");return}if(!confirm("Install "+f.name+" ("+Math.round(f.size/1024)+" KB)? PaperAir restarts afterwards."))return;
 const x=new XMLHttpRequest(),fd=new FormData(),b=document.getElementById("fwbtn"),p=document.getElementById("prog"),pb=document.getElementById("progb"),pt=document.getElementById("progt");
 fd.append("firmware",f,f.name);b.disabled=true;p.style.display="";pt.textContent="Sending…";
 x.upload.onprogress=e=>{if(e.lengthComputable){pb.style.width=Math.round(e.loaded/e.total*100)+"%";pt.textContent="Sending… "+Math.round(e.loaded/e.total*100)+"%"}};

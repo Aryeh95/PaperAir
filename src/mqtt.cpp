@@ -134,8 +134,13 @@ void announce_one(const char *component, const char *key, JsonDocument &doc) {
   JsonObject dev = doc["dev"].to<JsonObject>();
   dev["ids"].to<JsonArray>().add(uid);
   dev["name"] = "PaperAir";
+#if defined(BOARD_XIAO_EE05)
+  dev["mf"] = "Seeed Studio";
+  dev["mdl"] = "EE05 with SEN66";
+#else
   dev["mf"] = "M5Stack";
   dev["mdl"] = "PaperDIY with SEN66";
+#endif
   dev["sw"] = kVersion;
   dev["cu"] = "http://" + WiFi.localIP().toString() + "/";
   String out;
@@ -200,6 +205,7 @@ void announce(const ui::ScreenData &d) {
     doc["ic"] = "mdi:home-thermometer-outline";
     announce_one("sensor", "status", doc);
   }
+  announce_sensor("sensor_fault", "Sensor fault", nullptr, nullptr, "mdi:alert-circle-outline", "diagnostic", false);
   announce_sensor("rssi", "Wi-Fi signal", "dBm", "signal_strength", nullptr, "diagnostic");
   announce_button("refresh", "Refresh screen", "refresh", nullptr, "mdi:refresh");
   announce_button("page", "Switch page", "page", nullptr, "mdi:swap-horizontal");
@@ -234,6 +240,7 @@ void send_state(const ui::ScreenData &d) {
   doc["advice"] = d.advice.headline;
   const int mood = (int) d.advice.mood;
   doc["status"] = mood >= 0 && mood < 6 ? kMood[mood] : "starting";
+  doc["sensor_fault"] = hooks.sensor_fault ? hooks.sensor_fault() : "none";
   doc["rssi"] = WiFi.RSSI();
   String out;
   serializeJson(doc, out);

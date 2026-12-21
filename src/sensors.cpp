@@ -5,7 +5,7 @@ constexpr uint32_t kFreq = 100000;
 
 // SEN66 commands (Sensirion SEN6x datasheet)
 constexpr uint16_t kSen66Start = 0x0021, kSen66Stop = 0x0104, kSen66DataReady = 0x0202,
-                   kSen66ReadValues = 0x0300;
+                   kSen66ReadValues = 0x0300, kSen66VocState = 0x6181, kSen66ReadClearStatus = 0xD210;
 // SFA40 commands (Sensirion SFA40 datasheet)
 constexpr uint16_t kSfa40Start = 0x00AC, kSfa40Stop = 0x50D2, kSfa40ReadValues = 0xC0EB, kSfa40ReadId = 0x02CE;
 }  // namespace
@@ -57,10 +57,14 @@ bool SensirionDevice::query(uint16_t cmd, uint32_t wait_ms, uint16_t *out, size_
 }
 
 // ---- SEN66 ----------------------------------------------------------------------
-bool Sen66::begin() {
+bool Sen66::begin(const uint16_t *voc_state) {
   // Stop first, in case it was already measuring before the ESP32 restarted (when it's idle it
-  // refuses the command, which is fine)
-  if (dev_.command(kSen66Stop)) delay(1000);
+  // refuses the command, which is fine). It needs 1.4 s before it can start again.
+  if (dev_.command(kSen66Stop)) delay(1400);
+  if (voc_state) {   // only taken while idle, and used by the next start
+    dev_.command(kSen66VocState, voc_state, 4);
+    delay(20);
+  }
   started_ = dev_.command(kSen66Start);
   delay(50);
   return started_;
@@ -72,6 +76,15 @@ bool Sen66::read(air::Sen66Values &out) {
   uint16_t w[9];
   if (!dev_.query(kSen66ReadValues, 20, w, 9)) return false;
   out = air::decode_sen66(w);
+  return true;
+}
+
+bool Sen66::voc_state(uint16_t out[4]) { return started_ && dev_.query(kSen66VocState, 20, out, 4); }
+
+bool Sen66::status(uint32_t &out) {
+  uint16_t w[2];
+  if (!started_ || !dev_.query(kSen66ReadClearStatus, 20, w, 2)) return false;
+  out = (uint32_t) w[0] << 16 | w[1];
   return true;
 }
 

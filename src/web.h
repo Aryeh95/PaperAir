@@ -1,5 +1,5 @@
 #pragma once
-// A small web page served by the PaperDIY itself, on the local network: the current readings and
+// A small web page served by the device itself, on the local network: the current readings and
 // advice, the 24-hour trends, outdoor air, and the device's state, behind a password from
 // the settings page. Also a JSON API for other things on the network (Home Assistant and the like) and a
 // CSV of the history.

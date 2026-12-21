@@ -160,7 +160,8 @@ Once it's on the wall you don't need the cable. After a `git pull`, either
 - build with `pio run -e ee05`, then on the settings page choose `.pio/build/ee05/firmware.bin`
   under **Firmware** and press Install.
 
-The settings and the 24-hour history stay. A new firmware runs as "not confirmed" until it has
+The settings and the 24-hour history stay. So does what the SEN66 has learnt about
+VOCs, if it was off for less than 10 minutes. A new firmware runs as "not confirmed" until it has
 answered a web request and run for half a minute (or run for five minutes); if it crashes or
 restarts before that, the bootloader goes back to the previous one. The previous firmware stays in
 the other flash slot, and **Boot the previous firmware** on the settings page gets it back at any

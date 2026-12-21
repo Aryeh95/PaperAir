@@ -339,6 +339,31 @@ static void test_decode_sen66() {
   TEST_ASSERT_FLOAT_WITHIN(0.01f, -2, s.temperature);
 }
 
+static void test_sen66_fault() {
+  TEST_ASSERT_EQUAL_STRING("", sen66_fault(0));
+  TEST_ASSERT_EQUAL_STRING("", sen66_fault(1UL << 10));  // formaldehyde: other SEN6x models only
+  TEST_ASSERT_EQUAL_STRING("fan", sen66_fault(1UL << 4));
+  TEST_ASSERT_EQUAL_STRING("fan speed", sen66_fault(1UL << 21));
+  TEST_ASSERT_EQUAL_STRING("fan", sen66_fault(1UL << 21 | 1UL << 4 | 1UL << 11));  // the cause, not the effect
+  TEST_ASSERT_EQUAL_STRING("CO₂ sensor", sen66_fault(1UL << 9));
+
+  Advice a = {Mood::Fresh, Topic::None, "The air is fresh.", "", ""};
+  note_sensor_fault(a, "");
+  TEST_ASSERT_EQUAL_STRING("The air is fresh.", a.headline.c_str());
+  note_sensor_fault(a, "fan");
+  TEST_ASSERT_EQUAL_STRING("Check the sensor.", a.headline.c_str());
+  a = {Mood::Act, Topic::CO2, "Open a window.", "", ""};
+  note_sensor_fault(a, "fan");
+  TEST_ASSERT_EQUAL_STRING("Open a window.", a.headline.c_str());
+}
+
+static void test_voc_state_age() {
+  TEST_ASSERT_TRUE(voc_state_usable(0));
+  TEST_ASSERT_TRUE(voc_state_usable(600));
+  TEST_ASSERT_FALSE(voc_state_usable(601));
+  TEST_ASSERT_FALSE(voc_state_usable(-5));  // saved by another clock
+}
+
 static void test_decode_sfa40() {
   const uint16_t ready[4] = {235, 32768, 26214, 0x0000};
   Sfa40Values s = decode_sfa40(ready);
@@ -368,6 +393,8 @@ int main(int, char **) {
   RUN_TEST(test_formatting);
   RUN_TEST(test_sensirion_crc);
   RUN_TEST(test_decode_sen66);
+  RUN_TEST(test_sen66_fault);
+  RUN_TEST(test_voc_state_age);
   RUN_TEST(test_decode_sfa40);
   return UNITY_END();
 }

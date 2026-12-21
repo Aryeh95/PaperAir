@@ -1,4 +1,4 @@
-// PaperAir: an air quality display for the M5Stack PaperDIY.
+// PaperAir: an air quality display for the Seeed EE05 and the M5Stack PaperDIY.
 //
 // Reads the SEN66 (and an SFA40 if there is one) every second, fetches outdoor air every 10
 // minutes, and redraws the e-paper screen when something worth showing has changed.
@@ -69,6 +69,26 @@ bool sfa40_seen = false;
 float hcho = NAN;
 unsigned long hcho_ms = 0;
 unsigned long sfa40_try_ms = 0;
+
+// What the SEN66 says is wrong with itself ("" = nothing), once it has said so twice in a row
+const char *sensor_fault = "";
+
+// What the SEN66's VOC algorithm has learnt about the room. It forgets when it loses power, so a
+// copy is kept here and in flash and given back after a short interruption.
+uint16_t voc_state[4];
+bool voc_state_have = false;
+unsigned long voc_state_ms = 0;     // when the copy was read from the sensor
+bool voc_learnt = false;            // it has run long enough for the state to be worth keeping
+unsigned long voc_since_ms = 0;     // when it started learning
+constexpr unsigned long kVocLearnMs = 3UL * 60UL * 60UL * 1000UL;
+constexpr unsigned long kVocSaveMs = 5UL * 60UL * 1000UL;
+constexpr const char *kVocFile = "/voc.bin";
+struct VocFile {
+  uint32_t magic, saved_at;   // saved_at: Unix seconds
+  uint16_t state[4];
+};
+constexpr uint32_t kVocMagic = 0x31434F56;   // "VOC1"
+VocFile voc_file = {};                       // as found in flash at boot; magic 0 = none, or used
 
 air::Outdoor outdoor;
 unsigned long outdoor_ms = 0;      // last good outdoor reading
@@ -209,10 +229,134 @@ void setup_display() {
   if (!canvas.createSprite(ui::kWidth, ui::kHeight)) Serial.println("Not enough memory for the screen");
 }
 
+// ---- The SEN66's VOC state --------------------------------------------------------------
+
+void load_voc_state() {
+  if (!history_fs) return;
+  File f = LittleFS.open(kVocFile, "r");
+  if (!f) return;
+  VocFile v;
+  if (f.read(reinterpret_cast<uint8_t *>(&v), sizeof v) == sizeof v && v.magic == kVocMagic) voc_file = v;
+  f.close();
+}
+
+// The state to start the SEN66 with, or nullptr if there is none recent enough
+const uint16_t *recent_voc_state() {
+  const time_t t = time(nullptr);
+  if (voc_file.magic == kVocMagic && t > 1700000000) {   // from before the restart: now its age is known
+    const int64_t age_s = (int64_t) t - voc_file.saved_at;
+    if (!voc_state_have && air::voc_state_usable(age_s)) {
+      memcpy(voc_state, voc_file.state, sizeof voc_state);
+      voc_state_ms = millis() - (unsigned long) age_s * 1000UL;
+      voc_state_have = true;
+    }
+  }
+  voc_file.magic = 0;
+  return voc_state_have && air::voc_state_usable((millis() - voc_state_ms) / 1000) ? voc_state : nullptr;
+}
+
+bool start_sen66() {
+  const uint16_t *state = recent_voc_state();
+  if (!sen66.begin(state)) return false;
+  voc_learnt = state != nullptr;
+  voc_since_ms = millis();
+  sensor_fault = "";
+  Serial.println(state ? "SEN66 started, carrying on with what it knew about VOCs" : "SEN66 started");
+  return true;
+}
+
+void keep_voc_state(bool force = false) {
+  if (!voc_learnt && elapsed(voc_since_ms, kVocLearnMs)) voc_learnt = true;
+  if (!voc_learnt || !sensor_seen || elapsed(sensor_ms, 5000)) return;
+  static unsigned long try_ms = 0;
+  if (!force && !elapsed(try_ms, kVocSaveMs)) return;
+  try_ms = millis();
+  uint16_t w[4];
+  if (!sen66.voc_state(w)) return;
+  memcpy(voc_state, w, sizeof voc_state);
+  voc_state_ms = millis();
+  voc_state_have = true;
+  const time_t t = time(nullptr);
+  if (!history_fs || t < 1700000000) return;
+  VocFile v = {kVocMagic, (uint32_t) t, {w[0], w[1], w[2], w[3]}};
+  File f = LittleFS.open("/voc.tmp", "w");
+  if (!f) return;
+  const bool ok = f.write(reinterpret_cast<const uint8_t *>(&v), sizeof v) == sizeof v;
+  f.close();
+  if (ok) LittleFS.rename("/voc.tmp", kVocFile);
+}
+
+// ---- Trouble with the SEN66 -------------------------------------------------------------
+
+void check_sensor_status() {
+  static unsigned long check_ms = 0;
+  static const char *last = "";
+  if (!elapsed(check_ms, 30000)) return;
+  check_ms = millis();
+  uint32_t status;
+  if (!sen66.status(status)) return;
+  const char *fault = air::sen66_fault(status);
+  // Twice in a row (the flags are cleared by reading them), so a blip isn't shown
+  const char *shown = strcmp(fault, last) == 0 ? fault : (*fault ? sensor_fault : "");
+  if (strcmp(shown, sensor_fault) != 0) {
+    if (*shown) Serial.printf("SEN66: it reports a fault: %s\n", shown);
+    else Serial.println("SEN66: the fault has cleared");
+    sensor_fault = shown;
+    redraw_now = true;
+  }
+  last = fault;
+}
+
+#if defined(BOARD_XIAO_EE05)
+// The sensor carrier can switch the sensors' power. When starting the SEN66 again doesn't bring
+// it back, turn them off for a second. The SFA40 is on the same supply and has to warm up again,
+// so this waits longer each time, and happens only once if there has never been a SEN66.
+void power_cycle_sensors() {
+  static unsigned long done_ms = 0, wait_ms = 0;
+  static bool done = false;
+  if (epd_ee05::kPinSensEn < 0) return;
+  const unsigned long since = sensor_seen ? sensor_ms : 0;   // 0 = boot
+  if (!elapsed(since, 60000)) {
+    if (sensor_seen) done = false;   // working
+    return;
+  }
+  if (done && (!sensor_seen || !elapsed(done_ms, wait_ms))) return;
+  if (done) wait_ms = std::min(wait_ms * 2, 60UL * 60UL * 1000UL);
+  else wait_ms = 5UL * 60UL * 1000UL;
+  Serial.println("SEN66: no answer, turning the sensors' power off and on");
+  // Both bus lines low while the power is off, so it can't leak in through them
+  Wire.end();
+  for (const uint8_t pin : {epd_ee05::kPinSda, epd_ee05::kPinScl}) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, LOW);
+  }
+  digitalWrite(epd_ee05::kPinSensEn, LOW);
+  delay(1000);
+  for (const uint8_t pin : {epd_ee05::kPinSda, epd_ee05::kPinScl}) pinMode(pin, INPUT);
+  digitalWrite(epd_ee05::kPinSensEn, HIGH);
+  delay(200);   // the SEN66 answers 100 ms after power-on
+  Wire.begin(epd_ee05::kPinSda, epd_ee05::kPinScl, 100000);
+  sen66.reset();
+  sfa40.reset();
+  if (!sfa40_seen) sfa40_seen = sfa40.begin();   // it may have been stuck at boot too
+  hcho = NAN;
+  sensor_try_ms = sfa40_try_ms = millis() - 10000;   // start both straight away
+  done = true;
+  done_ms = millis();
+}
+#endif
+
 void read_sensors() {
   static unsigned long read_ms = 0;
   if (!elapsed(read_ms, 1000)) return;
   read_ms = millis();
+
+#if defined(BOARD_XIAO_EE05)
+  power_cycle_sensors();
+#endif
+  // A saved VOC state is only good if it's recent, which takes the time from the time server: give
+  // it up to 30 seconds after a restart before starting the SEN66 without
+  if (sensor_try_ms == 0 && voc_file.magic == kVocMagic && time(nullptr) < 1700000000 && millis() < 30000) return;
 
   const unsigned long last_sen = sensor_seen ? sensor_ms : sensor_try_ms;
   if (sen66.started() && elapsed(last_sen, 15000) && elapsed(sensor_try_ms, 15000)) {
@@ -220,7 +364,7 @@ void read_sensors() {
   }
   if (!sen66.started() && (sensor_try_ms == 0 || elapsed(sensor_try_ms, 10000))) {
     sensor_try_ms = millis();
-    Serial.println(sen66.begin() ? "SEN66 started" : "No SEN66 found");
+    if (!start_sen66()) Serial.println("No SEN66 found");
   }
   if (sfa40_seen) {
     if (sfa40.found() && elapsed(hcho_ms, 15000) && elapsed(sfa40_try_ms, 15000)) sfa40.reset();
@@ -252,6 +396,8 @@ void read_sensors() {
   r[Metric::HCHO] = (sfa40.found() && !elapsed(hcho_ms, 30000)) ? hcho : NAN;
   latest = r;
   history.add(millis(), r);
+  check_sensor_status();
+  keep_voc_state();
 }
 
 void keep_connected() {
@@ -371,6 +517,7 @@ ui::ScreenData screen_data() {
   const bool sensor_ok = sensor_seen && !elapsed(sensor_ms, 30000);
   if (!sensor_ok) d.now = air::Readings();
   d.advice = air::advise(d.now, history, outdoor, sensor_seen, sensor_ok, settings.voc_alerts, settings.co2_alerts);
+  if (sensor_ok) air::note_sensor_fault(d.advice, sensor_fault);
   d.voc_alerts = settings.voc_alerts;
   d.co2_alerts = settings.co2_alerts;
   auto metric = [](int n) { return n >= 0 && n < (int) Metric::Temp ? (Metric) n : Metric::Count; };
@@ -651,6 +798,8 @@ void setup() {
   if (sfa40_seen) hcho_ms = sfa40_try_ms = millis();
   Serial.println(sfa40_seen ? "SFA40 found (formaldehyde readings start after 10 minutes)" : "No SFA40");
 
+  load_voc_state();
+
   settings_load();
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("paperair");
@@ -668,13 +817,20 @@ void setup() {
     redraw_now = true;
   };
   hooks.sen66_status = []() -> String {
-    if (sensor_seen) return (elapsed(sensor_ms, 30000) ? "stopped, " : "reading, ") + ago_text(millis() - sensor_ms);
+    if (sensor_seen) {
+      const bool stopped = elapsed(sensor_ms, 30000);
+      return (stopped ? "stopped, " : "reading, ") + ago_text(millis() - sensor_ms) +
+             (!stopped && *sensor_fault ? String(", fault: ") + sensor_fault : String());
+    }
     return sen66.started() ? "warming up" : "not found";
   };
   hooks.outdoor_age_ms = [] { return millis() - outdoor_ms; };
   hooks.in_setup = [] { return setup_mode; };
   hooks.enter_setup = [] { enter_setup(); };
-  hooks.before_restart = [] { keep_history(true); };
+  hooks.before_restart = [] {
+    keep_history(true);
+    keep_voc_state(true);
+  };
   hooks.settings_changed = [](bool wifi_changed, bool outdoor_changed) {
     settings_save();
     configTzTime(settings.time_zone.c_str(), "pool.ntp.org", "time.google.com");
@@ -698,6 +854,7 @@ void setup() {
 
   MqttHooks mq;
   mq.data = screen_data;
+  mq.sensor_fault = [] { return !sensor_seen || elapsed(sensor_ms, 30000) ? "not answering" : *sensor_fault ? sensor_fault : "none"; };
   mq.refresh = hooks.refresh;
   mq.toggle_page = hooks.toggle_page;
   mq.before_restart = hooks.before_restart;

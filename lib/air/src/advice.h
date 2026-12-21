@@ -92,6 +92,14 @@ inline std::string fmt(const char *format, float v) {
 // sensor_seen: the SEN66 has reported at least once; sensor_ok: it's reporting now.
 // voc_alerts / co2_alerts: false ignores that reading (the VOC index rises with cooking, cleaning
 // or perfume, and some rooms just run high; CO2 in a bedroom overnight may be expected).
+// When the SEN66 reports a fault, don't say all is well on the strength of its readings. Advice to
+// do something stays: it's the safer of the two mistakes.
+inline void note_sensor_fault(Advice &a, const char *fault) {
+  if (!fault || !*fault || (a.mood != Mood::Fresh && a.mood != Mood::Fine)) return;
+  a = {Mood::Fine, Topic::None, "Check the sensor.",
+       std::string("The SEN66 reports a problem (") + fault + "), so its readings may be wrong.", ""};
+}
+
 inline Advice advise(const Readings &r, const History &h, const Outdoor &out, bool sensor_seen, bool sensor_ok,
                      bool voc_alerts = true, bool co2_alerts = true) {
   using namespace limits;

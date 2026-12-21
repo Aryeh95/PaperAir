@@ -290,7 +290,7 @@ void handle_settings_page() {
   String page = FPSTR(kSettingsPage);
   const bool hotspot = on_hotspot();
   page.replace("%BACK%", hotspot ? "/settings" : "/");
-  page.replace("%SETUP%", hotspot ? "<div class=\"card notice\"><b>Setup mode.</b> Enter your Wi-Fi below and save. The PaperDIY joins the "
+  page.replace("%SETUP%", hotspot ? "<div class=\"card notice\"><b>Setup mode.</b> Enter your Wi-Fi below and save. PaperAir joins the "
                                     "network, the screen shows when it's connected, and from then on the page is at "
                                     "<b>http://paperair.local/</b> on that network.</div>"
                                   : "");

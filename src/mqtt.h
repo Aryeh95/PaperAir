@@ -16,6 +16,7 @@
 
 struct MqttHooks {
   std::function<ui::ScreenData()> data;   // what the screen shows now
+  std::function<const char *()> sensor_fault;  // what is wrong with the SEN66, or "none"
   std::function<void()> refresh;          // full refresh of the screen
   std::function<void()> toggle_page;
   std::function<void()> before_restart;
