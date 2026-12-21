@@ -18,37 +18,20 @@ using Panel426 = GxEPD2_426_GDEQ0426T82;
 // GxEPD2_4G's uint16_t fillScreen() loop counter.
 GxEPD2_4G_4G<Panel426, Panel426::HEIGHT / 4> epd(Panel426(kPinCs, kPinDc, kPinRst, kPinBusy));
 
-// Measured reflectances (linear RGB from seeed_xiao_ee05_testcard, 2026-10-18)
-// converted to CIE L* relative to panel white level[3] = (0.65487, 0.69582, 0.67452):
-//   0   (Black)      : Y = 0.01395 -> L* = 15.6
-//   0+1 (K + DG)     : Y = 0.07368 -> L* = 39.1
-//   0+2 (K + LG)     : Y = 0.10935 -> L* = 46.9
-//   1   (Dark Grey)  : Y = 0.27081 -> L* = 69.1
-//   1+2 (DG + LG)    : Y = 0.32346 -> L* = 74.3
-//   2   (Light Grey) : Y = 0.40472 -> L* = 81.3
-//   1+3 (DG + W)     : Y = 0.51370 -> L* = 89.3
-//   2+3 (LG + W)     : Y = 0.56258 -> L* = 92.6
-//   3   (White)      : Y = 0.68592 -> L* = 100.0
-// (0+3 is omitted because its L* = 67.5 is nearly identical to solid Dark Grey L* = 69.1
-//  without the checkerboard grain.)
-struct Tone {
-  float lstar;
-  uint16_t even_color;
-  uint16_t odd_color;
-};
-
-constexpr Tone kTones[] = {
-    {15.6f,  GxEPD_BLACK,     GxEPD_BLACK},      // 0
-    {39.1f,  GxEPD_BLACK,     GxEPD_DARKGREY},   // 0+1
-    {46.9f,  GxEPD_BLACK,     GxEPD_LIGHTGREY},  // 0+2
-    {69.1f,  GxEPD_DARKGREY,  GxEPD_DARKGREY},   // 1
-    {74.3f,  GxEPD_DARKGREY,  GxEPD_LIGHTGREY},  // 1+2
-    {81.3f,  GxEPD_LIGHTGREY, GxEPD_LIGHTGREY},  // 2
-    {89.3f,  GxEPD_DARKGREY,  GxEPD_WHITE},      // 1+3
-    {92.6f,  GxEPD_LIGHTGREY, GxEPD_WHITE},      // 2+3
-    {100.0f, GxEPD_WHITE,     GxEPD_WHITE},      // 3
-};
-
+// High-contrast tone LUT tuned for Good Display GDEQ0426T82 (EE05 4.26") 4-grey glass.
+// Measured CIE L* relative to panel white (from seeed_xiao_ee05_testcard, 2026-10-18):
+//   0   (Black)      : L* = 15.6
+//   0+1 (K + DG)     : L* = 39.1
+//   1   (Dark Grey)  : L* = 69.1  (much lighter than its name — keep for areas/dividers, not text)
+//   2   (Light Grey) : L* = 81.3
+//   3   (White)      : L* = 100.0
+//
+// PaperAir's UI draws text at grey(0) (v=0), grey(5) (v=85), and grey(6) (v=102), baselines at
+// grey(8) (v=136), dividers at grey(12) (v=204), and chart fills at grey(13) (v=221).
+// Linear L* quantization mapped grey(5)/grey(6) onto a K+LG checkerboard (L* 46.9), breaking up
+// thin 1-2 px strokes and eroding VLW anti-aliased glyph edges. Keeping v <= 130 solid black
+// restores crisp, unbroken text and full headline stroke weight while reserving DG/LG for solid
+// grain-free dividers, chart fills, and smooth anti-aliased edges.
 struct LutEntry {
   uint16_t even_color;
   uint16_t odd_color;
@@ -59,23 +42,18 @@ bool g_lut_ready = false;
 
 void build_lut() {
   if (g_lut_ready) return;
-  constexpr float kLMin = 15.6f;
-  constexpr float kLMax = 100.0f;
-  constexpr int kNumTones = sizeof(kTones) / sizeof(kTones[0]);
-
   for (int v = 0; v < 256; v++) {
-    // Map 8-bit perceptual grey (0=black .. 255=white) linearly into the panel's L* gamut
-    const float target = kLMin + (static_cast<float>(v) / 255.0f) * (kLMax - kLMin);
-    int best = 0;
-    float best_err = std::fabs(target - kTones[0].lstar);
-    for (int i = 1; i < kNumTones; i++) {
-      const float err = std::fabs(target - kTones[i].lstar);
-      if (err < best_err) {
-        best_err = err;
-        best = i;
-      }
+    if (v <= 130) {
+      g_lut[v] = {GxEPD_BLACK, GxEPD_BLACK};
+    } else if (v <= 168) {
+      g_lut[v] = {GxEPD_BLACK, GxEPD_DARKGREY};
+    } else if (v <= 210) {
+      g_lut[v] = {GxEPD_DARKGREY, GxEPD_DARKGREY};
+    } else if (v <= 236) {
+      g_lut[v] = {GxEPD_LIGHTGREY, GxEPD_LIGHTGREY};
+    } else {
+      g_lut[v] = {GxEPD_WHITE, GxEPD_WHITE};
     }
-    g_lut[v] = {kTones[best].even_color, kTones[best].odd_color};
   }
   g_lut_ready = true;
 }
@@ -99,15 +77,19 @@ void begin(bool flip_screen) {
   epd.setRotation(flip_screen ? 2 : 0);
 }
 
-void push(const M5Canvas &canvas, bool /*clean_refresh*/) {
+void push(const M5Canvas &canvas, bool clean_refresh) {
   build_lut();
   const int w = canvas.width();
   const int h = canvas.height();
   const size_t stride = canvas.bufferLength() / static_cast<size_t>(h);
   const auto *buf = static_cast<const uint8_t *>(canvas.getBuffer());
 
-  // GxEPD2_4G_4G always executes a full 4-grey waveform refresh across its 4 bands,
-  // which naturally clears ghosting on GDEQ0426T82 (~4 s).
+  if (clean_refresh) {
+    // Factory OTP full black -> white flash clears ghosting and resets particle state before 4G.
+    epd.epd2.clearScreen(0x00);
+    epd.epd2.clearScreen(0xFF);
+  }
+
   epd.setFullWindow();
   epd.firstPage();
   do {
@@ -119,6 +101,10 @@ void push(const M5Canvas &canvas, bool /*clean_refresh*/) {
       }
     }
   } while (epd.nextPage());
+
+  // Deep-sleep the SSD1677 between updates (reduces idle heat near sensors and forces a fresh
+  // _Init_4G() / LUT load on the next update).
+  epd.hibernate();
 }
 
 }  // namespace epd_ee05
