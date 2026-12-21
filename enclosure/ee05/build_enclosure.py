@@ -151,6 +151,8 @@ BRK_HOLES = [
 # Horizontal Thermal Baffle separating lower sensor zone from upper MCU/breakout zone
 BAFFLE_Y = 45.0
 BAFFLE_H = 22.0        # Z = 2.4 .. 24.4 (clears front bezel split plane Z_split(45) = 28.0!)
+NOTCH_X, NOTCH_W = 1.5, 15.0   # cable notch, X = -6..9
+NOTCH_Z0 = 8.0                 # just below the bottom of the carrier's J2 socket
 
 # --- LOWER ZONE (below thermal baffle: SEN66 + SFA40 only!) ---
 # Sensirion SEN66 (55.20 x 25.60 x 21.30 mm) — Lower-Left, snug locating pocket + 2x M2x3 horizontal strap
@@ -491,13 +493,15 @@ def build_rear_housing():
         .rect(OUTER_W - 2 * WALL_T - 1.0, 1.8)
         .extrude(BAFFLE_H)
     )
-    # Cable pass-through notch for 6-pin JST-GH & SFA40 I2C wires
+    # Cable notch for the SEN66 (6-pin JST-GH) and SFA40 wires, right under the carrier's J2
+    # (X = -3.2..6.1, Z = 8.5..12.65), so the cable drops straight through without bending around it.
+    # Open towards the front, so the plugged-in cable can be laid in.
     wire_notch = (
         cq.Workplane("XY")
-        .workplane(offset=REAR_WALL_T + BAFFLE_H - 8.0)
-        .center(18.0, BAFFLE_Y)
-        .rect(16.0, 4.0)
-        .extrude(9.0)
+        .workplane(offset=NOTCH_Z0)
+        .center(NOTCH_X, BAFFLE_Y)
+        .rect(NOTCH_W, 4.0)
+        .extrude(REAR_WALL_T + BAFFLE_H - NOTCH_Z0 + 1.0)
     )
     body = body.union(baffle.cut(wire_notch))
 
@@ -537,6 +541,17 @@ def build_rear_housing():
             .workplane(offset=-1.0)
             .center(vx, 75.5)
             .rect(6.0, 2.2)
+            .extrude(REAR_WALL_T + 2.0)
+        )
+        body = body.cut(slot)
+
+    # --- Lower air intake slots (just above the baffle), so the upper chamber's warm air has a draught ---
+    for vx in (-45, -35, -25, -15, -5, 5, 15, 25, 35, 45):
+        slot = (
+            cq.Workplane("XY")
+            .workplane(offset=-1.0)
+            .center(vx, 47.6)
+            .rect(6.0, 2.0)
             .extrude(REAR_WALL_T + 2.0)
         )
         body = body.cut(slot)

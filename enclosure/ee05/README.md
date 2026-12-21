@@ -24,9 +24,15 @@ Compact **119 × 84 mm** (Seeed-matched slim bezels) 15°-tilted, support-free 3
 - **4× M3×5.7 inserts** (`Ø4.0 mm` hole, `6.8 mm` depth) in `02_front_bezel` + **4× M3×30–35 mm flat-head (countersunk, DIN 7991 / ISO 10642) screws** from the rear
 - **11× M2×3 inserts** (`Ø3.2 mm` hole, `4.2 mm` depth):
   - 4× in `02_front_bezel` for `03_display_retainer` (`M2×5–6 mm` screws)
-  - 4× in `01_rear_housing` for the EE05 board (`2× M2×5–6 mm` on top holes + `2× M2×10 mm` through the B2B carrier PCB, `07_carrier_spacer_x2`, and EE05 lower holes)
+  - 4× in `01_rear_housing` for the EE05 board (`2× M2×10 mm` through the B2B carrier PCB, `07_carrier_spacer_x2`, and the EE05's top holes, next to the buttons + `2× M2×5–6 mm` in its bottom holes)
   - 2× in `01_rear_housing` for `06_sen66_retainer` (`M2×5–6 mm` screws)
   - 1× in `01_rear_housing` for `04_sfa40_retainer` (`M2×5–6 mm` screw)
+
+## Assembly notes
+
+- Plug the SEN66 cable into the carrier before screwing the carrier down, then lay it in the notch in the baffle below the socket.
+- Trim the SFA40 wires' solder joints flush on the carrier: the display ribbon runs underneath.
+- The sensors breathe through the back: leave a couple of centimetres between it and a wall.
 
 ## Controls (Top Face)
 
