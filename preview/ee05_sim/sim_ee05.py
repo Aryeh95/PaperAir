@@ -48,9 +48,9 @@ def windows2x2(a):
 
 
 def blend_greys(idx, json_path):
-    """Optical 2x2 dot-gain & reflectance blend from weathergov-epd/tools/sim480."""
+    """Optical 2x2 dot-gain & reflectance blend (supports 4- or 5-level measured JSON)."""
     m = json.load(open(json_path))
-    lvl = np.array([m["level"][str(k)] for k in range(4)], dtype=np.float64)
+    lvl = np.array([m["level"][str(k)] for k in range(len(m["level"]))], dtype=np.float64)
     view = windows2x2(lvl[idx]).mean(axis=0)
     q = windows2x2(idx)
     lo, hi = q.min(axis=0), q.max(axis=0)
@@ -110,7 +110,7 @@ def main():
         subprocess.check_call(cmd, env=env)
         subprocess.check_call([exe, tmp], env=env)
 
-        meas = os.path.join(HERE, "measured_426.json")
+        meas = os.path.join(HERE, "measured_426_custom.json")
         for fn in sorted(os.listdir(tmp)):
             if not fn.endswith(".idx"):
                 continue

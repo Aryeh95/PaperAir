@@ -32,12 +32,20 @@ constexpr int8_t  kPinSensEn = 16;  // Carrier U1 3.3 V LDO enable (100k pull-up
 constexpr uint8_t kPinBtnRefresh = 3;  // KEY2 (left top button)  -> Refresh (hold 3s = Setup AP)
 constexpr uint8_t kPinBtnPage    = 8;  // KEY3 (right top button) -> Next Page (Main <-> Trends)
 
+enum class RefreshMode {
+  Fast,   // Flashless (~0.9 s) custom-LUT 5-level greyscale update (revert -> B&W diff -> grayscale overlay)
+  Clean,  // Factory black -> white clean + custom-LUT 5-level greyscale draw (clears ghosting)
+};
+
 // Initialize panel power, SPI bus, and GxEPD2_4G controller.
 void begin(bool flip_screen);
 
-// Push an 800x480 8-bit greyscale M5Canvas to the 4.26" GDEQ0426T82 panel using
-// perceptually calibrated 9-tone (4 native greys + 5 measured checkerboard mixes) dithering.
-void push(const M5Canvas &canvas, bool clean_refresh);
+// Push an 800x480 8-bit greyscale M5Canvas to the 4.26" GDEQ0426T82 panel.
+void push(const M5Canvas &canvas, RefreshMode mode);
+
+// Push a raw 800x480 level map directly through the custom-LUT pipeline (for calibration test cards):
+//   0 = Black (L0), 1 = Dark Gray (L3), 2 = Light Gray (L1), 3 = White (L0), 4 = Mid Gray (L2).
+void push_levels(const uint8_t *levels, RefreshMode mode);
 
 }  // namespace epd_ee05
 

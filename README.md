@@ -15,8 +15,8 @@ far back the plots go, is set on the settings page.
 | ![Keep the windows shut](preview/ee05/smoke_outside.png) | ![24-hour trends](preview/ee05/trends.png) |
 
 These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/sim_ee05.py`), which
-runs the same 800×480 drawing code and calibrated 9-tone grey table as the device and models the
-4.26" panel's measured reflectances and dot gain (`measured_426.json`). The PaperDIY's 960×540
+runs the same 800×480 drawing code and 5-level solid custom LUT as the device and models the
+4.26" panel's measured reflectances (`measured_426_custom.json`). The PaperDIY's 960×540
 versions are in [`preview/`](preview).
 
 ## What it tells you
@@ -49,7 +49,7 @@ They're all in [`lib/air/src/advice.h`](lib/air/src/advice.h) if you'd like to c
 
 ## Hardware
 
-- **Seeed Studio XIAO ePaper Display Board EE05** (XIAO ESP32-S3 Plus, 16 MB flash, 8 MB octal PSRAM) + **Seeed 4.26" 800×480 e-paper panel** (Good Display `GDEQ0426T82`, 4 native greys + 5 calibrated checkerboard mixes), or **M5Stack PaperDIY** (K159-B, 4.7" 960×540).
+- **Seeed Studio XIAO ePaper Display Board EE05** (XIAO ESP32-S3 Plus, 16 MB flash, 8 MB octal PSRAM) + **Seeed 4.26" 800×480 e-paper panel** (Good Display `GDEQ0426T82`, flashless 5-level solid greyscale custom SSD1677 LUT), or **M5Stack PaperDIY** (K159-B, 4.7" 960×540).
 - **PaperAir EE05 B2B Sensor Carrier** ([`hardware/ee05_sensor_board/`](hardware/ee05_sensor_board)): custom 2-layer PCB (single-sided JLCPCB Economic PCBA) that plugs into the XIAO ESP32-S3 Plus 30-pin B2B header with a dedicated 3.3 V 500 mA sensor LDO, 4.7 kΩ I2C pull-ups, JST-GH socket for the SEN66, and 1×4 header for the SFA40. *(Alternatively, wire an Adafruit 6331 breakout to the EE05 D4/D5 extension port and build with `-DEE05_EXT_I2C`.)*
 - **Sensirion SEN66**: PM1 to PM10, CO₂, VOC and NOx index, temperature and humidity.
 - **Sensirion SFA40** (optional): formaldehyde. PaperAir finds it at startup. Without one, the
@@ -220,7 +220,7 @@ python tools/make_fonts.py            # regenerate the fonts after changing a si
 |---|---|
 | `lib/air` | Plain C++ with no hardware: AQI, EPA correction, humidity compensation, PurpleAir and AirNow parsing, the 24-hour history and its save format, the Sensirion protocol checks, and the advice. It's all tested on a PC. |
 | `lib/ui` | The screens, drawn with M5GFX into an 800×480 (EE05) or 960×540 (PaperDIY) canvas. The device and desktop simulators share this code. |
-| `src` | The device: `epd_ee05` 4.26" GxEPD2_4G driver + calibrated 9-tone LUT, sensor drivers, Wi-Fi and outdoor air, buttons, and refresh scheduling. |
+| `src` | The device: `epd_ee05` 4.26" flashless 5-level custom-LUT driver, sensor drivers, Wi-Fi and outdoor air, buttons, and refresh scheduling. |
 | `preview` | Desktop previews and the self-contained EE05 optical panel simulator (`preview/ee05_sim/`). |
 
 ## Licence

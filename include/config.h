@@ -23,14 +23,9 @@ constexpr bool kFlipScreen = true;
 constexpr bool kPowerLed = false;
 
 // How often the screen may redraw when only numbers have changed. Advice changes and button
-// presses redraw straight away. On the EE05 every redraw is a full refresh of the whole 4.26"
-// panel (about 4 s, flashing), because it only does partial updates in black and white; so it
-// waits longer there. The clock on screen is then the time of the last redraw.
-#if defined(BOARD_XIAO_EE05)
-constexpr unsigned long kScreenUpdateMs = 5UL * 60UL * 1000UL;
-#else
+// presses redraw straight away. On the EE05, normal updates use a flashless (~0.9 s) custom-LUT
+// 5-level greyscale refresh; a full black-white clean refresh runs every kCleanRefreshMs.
 constexpr unsigned long kScreenUpdateMs = 60UL * 1000UL;
-#endif
 
 // A full black-white-picture refresh this often clears any faint ghosting
 constexpr unsigned long kCleanRefreshMs = 60UL * 60UL * 1000UL;

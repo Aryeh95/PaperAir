@@ -48,21 +48,22 @@ void fill_history(air::History &h, const Day &day) {
   for (int age = air::History::kSlots - 1; age >= 0; age--) h.push_for_preview(sample(day, age / 12.0f));
 }
 
-// Exact same high-contrast LUT as src/epd_ee05.cpp (levels 0=K, 1=DG, 2=LG, 3=W)
+// Exact same 5-level solid custom-LUT quantization as src/epd_ee05.cpp
+// Levels (matching measured_426_custom.json): 0=K (22.6), 1=DG (43.3), 4=MG (64.6), 2=LG (77.8), 3=W (100.0)
 struct Lut { uint8_t even_lvl, odd_lvl; } g_lut[256];
 
 void init_lut() {
   for (int v = 0; v < 256; v++) {
-    if (v <= 130) {
-      g_lut[v] = {0, 0};
-    } else if (v <= 168) {
-      g_lut[v] = {0, 1};
-    } else if (v <= 210) {
-      g_lut[v] = {1, 1};
+    if (v <= 55) {
+      g_lut[v] = {0, 0};  // K  (L*=22.6)
+    } else if (v <= 125) {
+      g_lut[v] = {1, 1};  // DG (L*=43.3)
+    } else if (v <= 180) {
+      g_lut[v] = {4, 4};  // MG (L*=64.6)
     } else if (v <= 236) {
-      g_lut[v] = {2, 2};
+      g_lut[v] = {2, 2};  // LG (L*=77.8)
     } else {
-      g_lut[v] = {3, 3};
+      g_lut[v] = {3, 3};  // W  (L*=100.0)
     }
   }
 }
