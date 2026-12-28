@@ -47,7 +47,7 @@ ins_m2 = cq.importers.importStep(os.path.join(REF_DIR, "M2_Short.step"))
 sb = screen.val().BoundingBox()
 screen_placed = (
     screen
-    .translate((be.PANEL_CU - (sb.xmin + sb.xmax) / 2.0, -(sb.ymin + sb.ymax) / 2.0, -be.FRONT_WALL_T - sb.zmax))
+    .translate((be.PANEL_CU - (sb.xmin + sb.xmax) / 2.0, be.PANEL_CV - (sb.ymin + sb.ymax) / 2.0, -be.FRONT_WALL_T - sb.zmax))
     .rotate((0, 0, 0), (1, 0, 0), -be.TILT_DEG)
     .translate((0.0, be.FRONT_CY, be.FRONT_CZ))
 )
@@ -219,8 +219,8 @@ def build_screen_artwork(png_path):
         for x0, y0, x1, y1 in rects:
             u0 = be.WIN_CU - be.WIN_W / 2.0 + x0 * dx
             u1 = be.WIN_CU - be.WIN_W / 2.0 + x1 * dx
-            v1 = be.WIN_H / 2.0 - y0 * dy
-            v0 = be.WIN_H / 2.0 - y1 * dy
+            v1 = be.WIN_CV + be.WIN_H / 2.0 - y0 * dy
+            v0 = be.WIN_CV + be.WIN_H / 2.0 - y1 * dy
             wire = cq.Wire.makePolygon(
                 [cq.Vector(u0, v0, w_off), cq.Vector(u1, v0, w_off),
                  cq.Vector(u1, v1, w_off), cq.Vector(u0, v1, w_off)],

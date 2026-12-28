@@ -107,8 +107,10 @@ PANEL_POCKET_H = 62.50
 # Active display window (92.60 x 56.90 mm): panel has ~2.55 mm left margin, ~10.15 mm right (FPC) margin
 WIN_W = 92.60
 WIN_H = 56.90
-PANEL_CU = 1.40        # Panel center shifted +1.40 mm -> pocket [-51.50, +54.30] inside ±56.90 inner wall
+PANEL_CU = 1.40        # Panel center shifted +1.40 mm -> pocket [-51.35, +54.15] inside ±56.90 inner wall
+PANEL_CV = 0.80        # Tiny +0.80 mm upward shift so bottom tilted M3 bosses keep >=1.3 mm wall when trimmed for drop-in
 WIN_CU = PANEL_CU - 3.80   # -2.40 mm (slim 10.8 mm left / 15.6 mm right bezels, matching Seeed!)
+WIN_CV = PANEL_CV
 
 # Display retainer plate M2x3 insert positions in Front-Bezel local (u, v)
 DISP_RET_UVS = [
@@ -666,13 +668,13 @@ def build_front_bezel_world():
     # Cut visible 4.26" display aperture (92.60 x 56.90 mm) with 45-deg front bevel
     win_back = (
         cq.Workplane(front_plane(-FRONT_WALL_T - 2.5))
-        .center(WIN_CU, 0.0)
+        .center(WIN_CU, WIN_CV)
         .rect(WIN_W, WIN_H)
         .extrude(FRONT_WALL_T + 3.5)
     )
     win_bevel = (
         cq.Workplane(front_plane(-FRONT_WALL_T))
-        .center(WIN_CU, 0.0)
+        .center(WIN_CU, WIN_CV)
         .rect(WIN_W, WIN_H)
         .workplane(offset=FRONT_WALL_T + 0.2)
         .rect(WIN_W + 2 * FRONT_WALL_T, WIN_H + 2 * FRONT_WALL_T)
@@ -722,29 +724,30 @@ def build_front_bezel_world():
         )
         bezel = bezel.cut(hole)
 
-    # Cut recessed ePaper panel pocket (+0.30 mm/side -> 106.00 x 65.00 mm) AFTER bosses so walls stay clean,
-    # while leaving >= 1.50 mm solid wall around every M3 insert hole.
+    # Cut recessed ePaper panel pocket (105.50 x 62.50 mm) AFTER bosses and extend the drop-in path
+    # all the way to the rear of the bezel (w = -FRONT_D - 1.0) so the tilted bottom M3 bosses never
+    # overhang the panel insertion path, while keeping >=1.29 mm solid wall around the M3 insert hole.
     panel_pocket = (
-        cq.Workplane(front_plane(-FRONT_WALL_T - 2.0))
-        .center(PANEL_CU, 0.0)
+        cq.Workplane(front_plane(-FRONT_D - 1.0))
+        .center(PANEL_CU, PANEL_CV)
         .rect(PANEL_POCKET_W, PANEL_POCKET_H)
-        .extrude(2.0)
+        .extrude(FRONT_D + 1.0 - FRONT_WALL_T)
     )
     bezel = bezel.cut(panel_pocket)
     for sx in (-1, 1):
         for sy in (-1, 1):
             relief = (
                 cq.Workplane(front_plane(-FRONT_WALL_T - 2.0))
-                .center(PANEL_CU + sx * PANEL_POCKET_W / 2.0, sy * PANEL_POCKET_H / 2.0)
+                .center(PANEL_CU + sx * PANEL_POCKET_W / 2.0, PANEL_CV + sy * PANEL_POCKET_H / 2.0)
                 .circle(1.2)
                 .extrude(2.0)
             )
             bezel = bezel.cut(relief)
 
-    # FPC ribbon relief notch on +X edge of panel pocket (centered at v=0, 36 mm wide)
+    # FPC ribbon relief notch on +X edge of panel pocket (centered at v=PANEL_CV, 36 mm wide)
     fpc_notch = (
         cq.Workplane(front_plane(-FRONT_WALL_T - 2.2))
-        .center(PANEL_CU + PANEL_POCKET_W / 2.0 + 1.5, 0.0)
+        .center(PANEL_CU + PANEL_POCKET_W / 2.0 + 1.5, PANEL_CV)
         .rect(5.0, 36.0)
         .extrude(2.4)
     )
@@ -780,7 +783,7 @@ def build_display_retainer():
     backing_pad = (
         cq.Workplane("XY")
         .workplane(offset=1.8)
-        .center(PANEL_CU, 0.0)
+        .center(PANEL_CU, PANEL_CV)
         .rect(PANEL_W - 1.6, PANEL_H - 1.6)
         .extrude(3.10)
         .edges("|Z")
@@ -794,11 +797,11 @@ def build_display_retainer():
         trim = cq.Workplane("XY").workplane(offset=-1.0).center(mx, mv).rect(11.0, 13.0).extrude(8.0)
         plate = plate.cut(trim)
 
-    # FPC ribbon pass-through slot on +X side (centered at v=0, 36 mm wide)
+    # FPC ribbon pass-through slot on +X side (centered at v=PANEL_CV, 36 mm wide)
     fpc_slot = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
-        .center(PANEL_CU + PANEL_W / 2.0 + 1.5, 0.0)
+        .center(PANEL_CU + PANEL_W / 2.0 + 1.5, PANEL_CV)
         .rect(8.0, 36.0)
         .extrude(8.0)
     )
@@ -808,7 +811,7 @@ def build_display_retainer():
     center_win = (
         cq.Workplane("XY")
         .workplane(offset=-1.0)
-        .center(PANEL_CU - 2.0, 0.0)
+        .center(PANEL_CU - 2.0, PANEL_CV)
         .rect(72.0, 38.0)
         .extrude(8.0)
     )
