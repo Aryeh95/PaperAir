@@ -27,6 +27,13 @@ constexpr float kNoxWatch = 20, kNoxAct = 50;
 constexpr float kHumidityLow = 30, kHumidityHigh = 60;
 constexpr float kOutdoorClean = 15;   // ug/m3 PM2.5 outside: airing out is fine
 constexpr float kOutdoorSmoky = 35.5f;  // keep windows shut
+// Hysteresis deadbands (drop below limit by this much before clearing an active alert)
+constexpr float kCo2UrgentHyst = 50, kCo2ActHyst = 40, kCo2WatchHyst = 30;
+constexpr float kPm25UrgentHyst = 2.0f, kPm25ActHyst = 1.5f, kPm25WatchHyst = 1.0f;
+constexpr float kHchoActHyst = 5, kHchoWatchHyst = 4;
+constexpr float kVocActHyst = 15, kVocWatchHyst = 10;
+constexpr float kNoxActHyst = 5, kNoxWatchHyst = 3;
+constexpr int   kOutdoorSmokeHyst = 10;
 }  // namespace limits
 
 // How the screen should feel
@@ -100,14 +107,42 @@ inline void note_sensor_fault(Advice &a, const char *fault) {
        std::string("The SEN66 reports a problem (") + fault + "), so its readings may be wrong.", ""};
 }
 
+// prev: optional previous Advice used for downward hysteresis so readings hovering on a threshold
+// don't toggle headlines back and forth.
 inline Advice advise(const Readings &r, const History &h, const Outdoor &out, bool sensor_seen, bool sensor_ok,
-                     bool voc_alerts = true, bool co2_alerts = true) {
+                     bool voc_alerts = true, bool co2_alerts = true, const Advice *prev = nullptr) {
   using namespace limits;
   Advice a;
   const float co2 = r[Metric::CO2], pm25 = r[Metric::PM25], nox = r[Metric::NOx];
   const float co2_alert = co2_alerts ? co2 : NAN;        // what the CO2 limits see; NAN never passes one
   const float voc = voc_alerts ? r[Metric::VOC] : NAN;   // NAN never passes a limit
   const float hcho = r[Metric::HCHO];
+
+  // Downward deadband helpers: trigger immediately on the way up, require a small drop to clear.
+  const bool prev_co2_urgent = prev && prev->topic == Topic::CO2 && prev->mood == Mood::Urgent;
+  const bool prev_co2_act    = prev && prev->topic == Topic::CO2 && (prev->mood == Mood::Act || prev->mood == Mood::Urgent);
+  const bool prev_co2_watch  = prev && (prev->mood >= Mood::Fine);
+  const bool prev_pm_urgent  = prev && prev->topic == Topic::Particles && prev->mood == Mood::Urgent;
+  const bool prev_pm_act     = prev && prev->topic == Topic::Particles && (prev->mood == Mood::Act || prev->mood == Mood::Urgent);
+  const bool prev_hcho_act   = prev && prev->topic == Topic::HCHO && prev->mood == Mood::Act;
+  const bool prev_voc_act    = prev && prev->topic == Topic::VOC && prev->mood == Mood::Act;
+  const bool prev_nox_act    = prev && prev->topic == Topic::NOx && prev->mood == Mood::Act;
+  const bool prev_smoke      = prev && prev->topic == Topic::OutdoorSmoke;
+  const bool prev_fine_other = prev && prev->mood >= Mood::Fine;
+
+  const float co2_urgent_lim = kCo2Urgent - (prev_co2_urgent ? kCo2UrgentHyst : 0);
+  const float co2_act_lim    = kCo2Act    - (prev_co2_act    ? kCo2ActHyst    : 0);
+  const float co2_watch_lim  = kCo2Watch  - (prev_co2_watch  ? kCo2WatchHyst  : 0);
+  const float pm_urgent_lim  = kPm25Urgent - (prev_pm_urgent ? kPm25UrgentHyst : 0);
+  const float pm_act_lim     = kPm25Act    - (prev_pm_act    ? kPm25ActHyst    : 0);
+  const float pm_watch_lim   = kPm25Watch  - (prev_fine_other ? kPm25WatchHyst : 0);
+  const float hcho_act_lim   = kHchoAct    - (prev_hcho_act  ? kHchoActHyst    : 0);
+  const float hcho_watch_lim = kHchoWatch  - (prev_fine_other ? kHchoWatchHyst : 0);
+  const float voc_act_lim    = kVocAct     - (prev_voc_act   ? kVocActHyst     : 0);
+  const float voc_watch_lim  = kVocWatch   - (prev_fine_other ? kVocWatchHyst  : 0);
+  const float nox_act_lim    = kNoxAct     - (prev_nox_act   ? kNoxActHyst     : 0);
+  const float nox_watch_lim  = kNoxWatch   - (prev_fine_other ? kNoxWatchHyst  : 0);
+  const int   smoke_lim      = 150         - (prev_smoke     ? kOutdoorSmokeHyst : 0);
 
   if (!sensor_ok) {
     if (sensor_seen) {
@@ -165,26 +200,26 @@ inline Advice advise(const Readings &r, const History &h, const Outdoor &out, bo
   };
 
   // Most urgent first
-  if (co2_alert > kCo2Urgent) {
+  if (co2_alert > co2_urgent_lim) {
     ventilate(Mood::Urgent, Topic::CO2, "Open a window now.", "CO₂ is very high: " + with_commas(co2) + " ppm.");
-  } else if (pm25 >= kPm25Urgent) {
+  } else if (pm25 >= pm_urgent_lim) {
     particles(Mood::Urgent);
-  } else if (hcho > kHchoAct) {
+  } else if (hcho > hcho_act_lim) {
     ventilate(Mood::Act, Topic::HCHO, "Air out the room.", "Formaldehyde is high: " + fmt("%.0f", hcho) + " ppb.");
-  } else if (pm25 > kPm25Act) {
+  } else if (pm25 > pm_act_lim) {
     particles(Mood::Act);
-  } else if (voc >= kVocAct) {
+  } else if (voc >= voc_act_lim) {
     ventilate(Mood::Act, Topic::VOC, "Air out the room.", "Strong smells or fumes (VOC index " + fmt("%.0f", voc) + ").");
-  } else if (nox >= kNoxAct) {
+  } else if (nox >= nox_act_lim) {
     ventilate(Mood::Act, Topic::NOx, "Turn on the kitchen fan.", "Combustion gases are up, often from a gas stove (NOx index " + fmt("%.0f", nox) + ").");
-  } else if (co2_alert > kCo2Act) {
+  } else if (co2_alert > co2_act_lim) {
     ventilate(Mood::Act, Topic::CO2, "Open a window.", co2_detail());
-  } else if (outdoor_known && out.aqi > 150) {
+  } else if (outdoor_known && out.aqi > smoke_lim) {
     a = {Mood::Fine, Topic::OutdoorSmoke, "Keep the windows shut.",
          std::string("It's ") + aqi_word(out.aqi) + " outside (" + aqi_txt + "). The air inside is fine.", ""};
-  } else if (co2_alert > kCo2Watch) {
+  } else if (co2_alert > co2_watch_lim) {
     a = {Mood::Fine, Topic::CO2, "The air is fine.", "CO₂ is starting to build (" + with_commas(co2) + " ppm).", ""};
-  } else if (pm25 > kPm25Watch || hcho > kHchoWatch || voc >= kVocWatch || nox >= kNoxWatch) {
+  } else if (pm25 > pm_watch_lim || hcho > hcho_watch_lim || voc >= voc_watch_lim || nox >= nox_watch_lim) {
     a = {Mood::Fine, Topic::None, "The air is fine.", "A little above its usual level, nothing to do yet.", ""};
   } else {
     a = {Mood::Fresh, Topic::None, "The air is fresh.", "Nothing to do.", ""};

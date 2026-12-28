@@ -98,6 +98,8 @@ bool outdoor_tried = false;
 ui::Page page = ui::Page::Main;
 unsigned long page_ms = 0;
 std::string shown_signature, shown_headline;
+air::Advice shown_advice;
+bool has_shown_advice = false;
 unsigned long drawn_ms = 0, cleaned_ms = 0;
 bool redraw_now = true, clean_now = true;
 
@@ -516,7 +518,8 @@ ui::ScreenData screen_data() {
   d.outdoor = outdoor;
   const bool sensor_ok = sensor_seen && !elapsed(sensor_ms, 30000);
   if (!sensor_ok) d.now = air::Readings();
-  d.advice = air::advise(d.now, history, outdoor, sensor_seen, sensor_ok, settings.voc_alerts, settings.co2_alerts);
+  d.advice = air::advise(d.now, history, outdoor, sensor_seen, sensor_ok, settings.voc_alerts, settings.co2_alerts,
+                         has_shown_advice ? &shown_advice : nullptr);
   if (sensor_ok) air::note_sensor_fault(d.advice, sensor_fault);
   d.voc_alerts = settings.voc_alerts;
   d.co2_alerts = settings.co2_alerts;
@@ -627,7 +630,7 @@ void update_screen() {
   ui::draw(canvas, d);
 #if defined(BOARD_XIAO_EE05)
   const bool do_clean = clean_now || elapsed(cleaned_ms, config::kCleanRefreshMs);
-  epd_ee05::push(canvas, do_clean);
+  epd_ee05::push(canvas, do_clean ? epd_ee05::RefreshMode::Clean : epd_ee05::RefreshMode::Fast);
   if (do_clean) cleaned_ms = millis();
 #else
   M5.Display.waitDisplay();
@@ -656,6 +659,10 @@ void update_screen() {
 
   shown_signature = sig;
   shown_headline = d.advice.headline;
+  if (!setup_mode) {
+    shown_advice = d.advice;
+    has_shown_advice = true;
+  }
   drawn_ms = millis();
   redraw_now = clean_now = false;
 }

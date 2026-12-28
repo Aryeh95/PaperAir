@@ -294,6 +294,26 @@ static void test_advice_states() {
   TEST_ASSERT_EQUAL(Mood::Fresh, a.mood);
 }
 
+static void test_advice_hysteresis() {
+  History h;
+  // Crosses 800 ppm -> Fine; hovering at 785 stays Fine; drops to 765 -> clears back to Fresh
+  auto a = advise(room(810, 3), h, outside(26), true, true);
+  TEST_ASSERT_EQUAL(Mood::Fine, a.mood);
+  a = advise(room(785, 3), h, outside(26), true, true, true, true, &a);
+  TEST_ASSERT_EQUAL(Mood::Fine, a.mood);
+  a = advise(room(765, 3), h, outside(26), true, true, true, true, &a);
+  TEST_ASSERT_EQUAL(Mood::Fresh, a.mood);
+
+  // Crosses 1000 ppm -> Act; hovering at 975 stays Act; drops to 955 -> clears to Fine
+  a = advise(room(1010, 3), h, outside(26), true, true, true, true, &a);
+  TEST_ASSERT_EQUAL(Mood::Act, a.mood);
+  TEST_ASSERT_EQUAL(Topic::CO2, a.topic);
+  a = advise(room(975, 3), h, outside(26), true, true, true, true, &a);
+  TEST_ASSERT_EQUAL(Mood::Act, a.mood);
+  a = advise(room(955, 3), h, outside(26), true, true, true, true, &a);
+  TEST_ASSERT_EQUAL(Mood::Fine, a.mood);
+}
+
 static void test_advice_duration() {
   History h;
   Readings r = room(1180, 5);
@@ -389,6 +409,7 @@ int main(int, char **) {
   RUN_TEST(test_history_save_restore);
   RUN_TEST(test_minutes_above);
   RUN_TEST(test_advice_states);
+  RUN_TEST(test_advice_hysteresis);
   RUN_TEST(test_advice_duration);
   RUN_TEST(test_formatting);
   RUN_TEST(test_sensirion_crc);

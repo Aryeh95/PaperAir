@@ -19,12 +19,13 @@ namespace lim = air::limits;
 // Layout: the PaperDIY's 960 x 540, or the EE05's 4.26" 800 x 480 (same fonts, tighter spacing)
 #if defined(BOARD_XIAO_EE05)
 constexpr int kMargin = 28;
-constexpr int kTopY = 34;                    // the top line's baseline
-constexpr int kHeadY = 84, kHeadStep = 44, kSubStep = 32, kWrapStep = 24;
-constexpr int kHeroOff = 70, kNoteOff = 33, kChartOff = 52;   // below the last line of words
+constexpr int kTopY = 32;                    // the top line's baseline
+constexpr int kHeadY = 78, kHeadStep = 40, kSubStep = 28, kWrapStep = 24;
+constexpr int kHeroOff = 68, kNoteOff = 31, kChartOff = 48;   // below the last line of words
 constexpr int kBottom = 414, kSideX = 506, kMainW = 440, kRestY = 466;
-constexpr int kTrendY[3] = {80, 204, 328};
-constexpr int kTrendH = 64;
+constexpr int kTrendY[3] = {78, 204, 330};
+constexpr int kTrendH = 56;
+constexpr int kSideChartOff = 34;
 #else
 constexpr int kMargin = 40;
 constexpr int kTopY = 38;
@@ -33,6 +34,7 @@ constexpr int kHeroOff = 76, kNoteOff = 30, kChartOff = 52;
 constexpr int kBottom = 466, kSideX = 608, kMainW = 520, kRestY = 524;
 constexpr int kTrendY[3] = {92, 232, 372};
 constexpr int kTrendH = 76;
+constexpr int kSideChartOff = 32;
 #endif
 constexpr int kRight = kWidth - kMargin;
 
@@ -384,7 +386,7 @@ void side_plot(M5Canvas &c, const ScreenData &d, Metric m, int x, int y, int w, 
     const int vw = width(c, serif_value, it.value);
     c.fillRect(x + w - vw, y + 27, vw, 3, grey(0));
   }
-  chart(c, d, x, y + 32, w, h - 32, m, p.lo, p.hi, p.limit, "", 0, d.span_hours, 2);
+  chart(c, d, x, y + kSideChartOff, w, h - kSideChartOff, m, p.lo, p.hi, p.limit, "", 0, d.span_hours, 2);
 }
 
 void draw_main(M5Canvas &c, const ScreenData &d) {
@@ -413,7 +415,14 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   // Left: the big number and its plot. Right: three smaller plots. Bottom: everything else.
   const Hero h = hero(d);
   const Plot p = plot_of(d, h.metric);
-  const int base = y + kHeroOff;
+#if defined(BOARD_XIAO_EE05)
+  const int hero_off  = two_lines ? (kHeroOff - 6) : kHeroOff;
+  const int chart_off = two_lines ? (kChartOff - 6) : kChartOff;
+#else
+  const int hero_off  = kHeroOff;
+  const int chart_off = kChartOff;
+#endif
+  const int base = y + hero_off;
   if (h.number.empty()) {
     text(c, sans_strong, "No readings yet", kMargin, base, 0);
   } else {
@@ -421,7 +430,7 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
     text(c, sans_strong, p.unit, kMargin + width(c, serif_hero, h.number) + 8, base, 0);
   }
   text(c, sans_note, h.note, kMargin, base + kNoteOff, 5);
-  const int chart_y = base + kChartOff;
+  const int chart_y = base + chart_off;
   chart(c, d, kMargin, chart_y, kMainW, kBottom - chart_y, h.metric, p.lo, p.hi, p.limit, p.limit_label, 5,
         d.span_hours, 3, d.fit_scale);
 
