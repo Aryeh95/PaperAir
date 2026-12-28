@@ -645,6 +645,21 @@ def build_rear_housing():
     )
     body = body.cut(lbl_refresh).cut(lbl_page)
 
+    # --- 2x Inner Bottom-Wall Relief Pockets for Display Retainer Bottom M2 SHCS Heads ---
+    # The display retainer sits at w = -7.80 mm (0.60 mm ahead of split plane w = -8.40 mm), so standard
+    # 2.0 mm tall M2 socket-head cap screws (DIN 912, Ø3.8 mm) at v = -36.2 protrude to w = -9.80 mm and
+    # Y = 1.08 mm inside the 2.6 mm bottom wall. Cut two open-top inner pockets (leaves >=0.8 mm outer wall).
+    w_ret_back = -FRONT_WALL_T - 4.4 - 1.8
+    for u, v in DISP_RET_UVS:
+        if v < 0:
+            m2_relief = (
+                cq.Workplane(front_plane(w_ret_back + 0.5))
+                .center(u, v)
+                .circle(2.2)
+                .extrude(-3.0)
+            )
+            body = body.cut(m2_relief)
+
     return body
 
 
