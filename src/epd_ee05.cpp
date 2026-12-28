@@ -27,10 +27,8 @@ constexpr size_t kBwBytes = (kPanelW * kPanelH) / 8;  // 48,000 bytes
 bool g_flip_screen = true;
 bool g_has_frame = false;
 uint8_t *g_prev_lvl = nullptr;     // 800x480 physical glass level tracker (0=K, 1=DG, 2=LG, 3=W, 4=MG)
-uint8_t *g_bw_prev = nullptr;      // 48 KB 1-bit base B&W image currently on the glass
-uint8_t *g_bw_curr = nullptr;      // 48 KB 1-bit scratch buffer for new B&W image
-uint8_t *g_gray_lsb = nullptr;     // 48 KB 1-bit scratch for grayscale LSB plane (SSD1677 0x24)
-uint8_t *g_gray_msb = nullptr;     // 48 KB 1-bit scratch for grayscale MSB plane (SSD1677 0x26)
+uint8_t *g_plane_a = nullptr;      // 48 KB 1-bit scratch (SSD1677 0x26 RED/OLD RAM)
+uint8_t *g_plane_b = nullptr;      // 48 KB 1-bit scratch (SSD1677 0x24 BW/NEW RAM)
 
 // Custom SSD1677 LUTs adapted from open-x4-epaper/community-sdk for GDEQ0426T82 (4.26" 800x480).
 // Combining the B&W base pass with all 4 LUT rows gives 5 solid, grain-free grey levels
@@ -72,28 +70,34 @@ const uint8_t kLutGrayscale[112] PROGMEM = {
     0x00, 0x00,
 };
 
-// Inverse LUT: returns ONLY grey pixels back to their exact B&W base state (L1->White, L3->Black)
-// before the next differential B&W partial update, leaving L0 (Black/White) completely untouched.
-const uint8_t kLutGrayscaleRevert[112] PROGMEM = {
-    // L0 (0,0) untouched black/white
+// True strict-0V custom B&W partial LUT for Pass 1 (base saturation):
+// Unlike factory OTP Mode 2 (0x3C), L0 (0,0) and L3 (1,1) are strictly 0x00 (0 V), so unchanged
+// pixels NEVER drift, while every changed pixel (even MG->DG or DG->MG) is driven to 100% full
+// Black or 100% full White before Pass 2 overlays the exact grey level — eliminating mottled holes!
+//   L0 (0, 0) : Unchanged pixel -> 0 V (untouched!)
+//   L1 (0, 1) : Drive to White  -> 2 frames VSH1 pre-shake + 54 frames VSL (White)
+//   L2 (1, 0) : Drive to Black  -> 2 frames VSL pre-shake  + 54 frames VSH1 (Black)
+//   L3 (1, 1) : Unchanged pixel -> 0 V (untouched!)
+const uint8_t kLutPartialBW[112] PROGMEM = {
+    // L0 (0,0) untouched -> strict 0 V
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    // L1 (0,1) Light Gray -> push back to White (10 = VSL)
-    0xA8, 0xA8, 0xA8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    // L2 (1,0) Mid Gray -> push back to Black (01 = VSH1)
-    0x54, 0x54, 0x54, 0x54, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    // L3 (1,1) Dark Gray -> push firmly back to Black (01 = VSH1, full strength)
-    0x54, 0x54, 0x54, 0x54, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    // L1 (0,1) drive to full White (2 frames VSH1 pre-shake + 54 frames VSL)
+    0x6A, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0x00, 0x00, 0x00,
+    // L2 (1,0) drive to full Black (2 frames VSL pre-shake + 54 frames VSH1)
+    0x95, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x00, 0x00, 0x00,
+    // L3 (1,1) untouched -> strict 0 V
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     // L4 (VCOM)
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 
-    // TP/RP groups
-    0x01, 0x01, 0x01, 0x01, 0x01,
-    0x01, 0x01, 0x01, 0x01, 0x01,
-    0x01, 0x01, 0x01, 0x01, 0x00,
-    0x01, 0x01, 0x01, 0x01, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00,
+    // TP/RP groups (56 fast frames total, ~550 ms for full B&W saturation & zero ghosting)
+    0x02, 0x02, 0x02, 0x02, 0x00,
+    0x02, 0x02, 0x02, 0x02, 0x00,
+    0x02, 0x02, 0x02, 0x02, 0x00,
+    0x02, 0x02, 0x02, 0x02, 0x00,
+    0x02, 0x02, 0x02, 0x02, 0x00,
+    0x02, 0x02, 0x02, 0x02, 0x00,
+    0x02, 0x02, 0x02, 0x02, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00,
@@ -101,7 +105,7 @@ const uint8_t kLutGrayscaleRevert[112] PROGMEM = {
     // Frame rate
     0x8F, 0x8F, 0x8F, 0x8F, 0x8F,
 
-    // Voltages: VGH, VSH1, VSH2, VSL, VCOM
+    // Voltages: VGH, VSH1, VSH2, VSL, VCOM (identical rail to kLutGrayscale)
     0x17, 0x41, 0xA8, 0x32, 0x30,
     0x00, 0x00,
 };
@@ -111,24 +115,23 @@ bool ensure_buffers() {
     if (!p) p = static_cast<uint8_t *>(heap_caps_malloc(n, MALLOC_CAP_SPIRAM));
   };
   alloc(g_prev_lvl, kPanelW * kPanelH);
-  alloc(g_bw_prev, kBwBytes);
-  alloc(g_bw_curr, kBwBytes);
-  alloc(g_gray_lsb, kBwBytes);
-  alloc(g_gray_msb, kBwBytes);
-  return g_prev_lvl && g_bw_prev && g_bw_curr && g_gray_lsb && g_gray_msb;
+  alloc(g_plane_a, kBwBytes);
+  alloc(g_plane_b, kBwBytes);
+  return g_prev_lvl && g_plane_a && g_plane_b;
 }
 
-// Low-level SSD1677 helpers (16 MHz SPI; spec 20 MHz).
-void epd_wait_busy(uint32_t timeout_ms = 3000) {
+// Low-level SSD1677 helpers (16 MHz SPI; spec 20 MHz). Returns false on BUSY timeout.
+bool epd_wait_busy(uint32_t timeout_ms = 3000) {
   delay(1);
   const unsigned long t0 = millis();
   while (digitalRead(kPinBusy) == HIGH) {
     if (millis() - t0 > timeout_ms) {
       Serial.println("EPD: BUSY timeout");
-      break;
+      return false;
     }
     delay(1);
   }
+  return true;
 }
 
 void epd_cmd(uint8_t c) {
@@ -192,7 +195,7 @@ void epd_load_custom_lut(const uint8_t *lut) {
   epd_data(pgm_read_byte(&lut[109]));
 }
 
-void epd_wake_and_init_silent() {
+bool epd_wake_and_init_silent() {
   digitalWrite(kPinRst, HIGH);
   delay(2);
   digitalWrite(kPinRst, LOW);
@@ -203,7 +206,7 @@ void epd_wake_and_init_silent() {
   SPI.beginTransaction(SPISettings(16000000, MSBFIRST, SPI_MODE0));
   epd_cmd(0x12);  // SWRESET
   delay(10);
-  epd_wait_busy();
+  bool ok = epd_wait_busy();
 
   epd_cmd(0x0C);  // Booster soft start
   epd_data(0xAE);
@@ -229,17 +232,19 @@ void epd_wake_and_init_silent() {
   epd_cmd(0x22);
   epd_data(0xC0);
   epd_cmd(0x20);
-  epd_wait_busy();
+  ok = epd_wait_busy() && ok;
+  return ok;
 }
 
-void epd_power_off_and_sleep() {
+bool epd_power_off_and_sleep() {
   epd_cmd(0x22);
   epd_data(0x83);
   epd_cmd(0x20);
-  epd_wait_busy();
+  const bool ok = epd_wait_busy();
   epd_cmd(0x10);  // Deep sleep (keeps GxEPD2's _hibernating = true in sync!)
   epd_data(0x01);
   SPI.endTransaction();
+  return ok;
 }
 
 inline uint8_t quantize_5g(uint8_t v) {
@@ -260,23 +265,21 @@ inline void level_to_bits(uint8_t lvl, bool &bw, bool &lsb, bool &msb) {
   }
 }
 
-// Diff-only flashless (~0.8 s) 5-level greyscale update with ZERO cumulative drift:
-//   Unchanged pixels (new_lvl == old_lvl) get L0=(0,0)=0 V in Pass 1, Pass 2, and Pass 3,
-//   so untouched grey text, dividers, and chart fills NEVER fade across consecutive updates.
-//   Only pixels whose level actually changed are reverted (Pass 1), B&W-diffed (Pass 2),
-//   and overlaid with their new grey shade (Pass 3).
+// 2-pass diff-only flashless (~0.75 s) 5-level greyscale update:
+//   - Unchanged pixels (new_l == old_l) receive strict 0 V in BOTH passes -> zero drift or fading.
+//   - Every changed pixel (new_l != old_l) is first driven to 100% full Black (for K/DG/MG) or
+//     100% full White (for W/LG) in Pass 1 (even across MG<->DG or LG<->W transitions!), and then
+//     Pass 2 pulses ONLY changed grey pixels to their exact DG/MG/LG shade from a saturated rail.
 template <typename LevelGetter>
 bool push_custom_5g_impl(LevelGetter get_new_lvl, bool from_clean_white, const char *tag) {
   if (!ensure_buffers()) return false;
 
   if (from_clean_white || !g_has_frame) {
     memset(g_prev_lvl, 3, kPanelW * kPanelH);  // glass was cleaned to White (3)
-    memset(g_bw_prev, 0xFF, kBwBytes);
   }
 
-  // Pass 1 prep: build revert planes ONLY for pixels that were grey AND are changing!
-  bool any_revert = false;
-  bool any_bw_change = false;
+  // Pass 1 prep: drive EVERY changed pixel to 100% full Black (1->0) or 100% full White (0->1);
+  // keep every unchanged pixel at (0->0) = strict 0 V!
   bool any_new_gray = false;
   size_t changed_px = 0;
 
@@ -286,7 +289,7 @@ bool push_custom_5g_impl(LevelGetter get_new_lvl, bool from_clean_white, const c
     const size_t prev_row_off = static_cast<size_t>(cy) * kPanelW;
 
     for (int bx = 0; bx < kPanelW / 8; bx++) {
-      uint8_t rev_lsb_b = 0, rev_msb_b = 0, bw_b = 0;
+      uint8_t red_b = 0, bw_b = 0;
       const int nx_base = bx * 8;
       for (int bit = 0; bit < 8; bit++) {
         const int nx = nx_base + bit;
@@ -294,74 +297,58 @@ bool push_custom_5g_impl(LevelGetter get_new_lvl, bool from_clean_white, const c
         const uint8_t old_l = g_prev_lvl[prev_row_off + cx];
         const uint8_t new_l = get_new_lvl(cx, cy);
 
-        bool old_bw, old_lsb, old_msb;
-        bool new_bw, new_lsb, new_msb;
-        level_to_bits(old_l, old_bw, old_lsb, old_msb);
-        level_to_bits(new_l, new_bw, new_lsb, new_msb);
-
-        bool r_lsb = false, r_msb = false;
+        bool r_bit = false, b_bit = false;  // (0,0) = L0 = strict 0 V (unchanged)
         if (new_l != old_l) {
           changed_px++;
-          if (old_lsb || old_msb) {
-            r_lsb = old_lsb;
-            r_msb = old_msb;
-            any_revert = true;
+          bool new_bw, new_lsb, new_msb;
+          level_to_bits(new_l, new_bw, new_lsb, new_msb);
+          if (new_bw) {
+            // New base is White (W or LG): L1 (RED=0, BW=1) drives 100% full White
+            r_bit = false;
+            b_bit = true;
+          } else {
+            // New base is Black (K, DG, or MG): L2 (RED=1, BW=0) drives 100% full Black
+            r_bit = true;
+            b_bit = false;
           }
-          if (new_bw != old_bw) any_bw_change = true;
           if (new_lsb || new_msb) any_new_gray = true;
         }
-        rev_lsb_b = static_cast<uint8_t>((rev_lsb_b << 1) | (r_lsb ? 1 : 0));
-        rev_msb_b = static_cast<uint8_t>((rev_msb_b << 1) | (r_msb ? 1 : 0));
-        bw_b      = static_cast<uint8_t>((bw_b      << 1) | (new_bw ? 1 : 0));
+        red_b = static_cast<uint8_t>((red_b << 1) | (r_bit ? 1 : 0));
+        bw_b  = static_cast<uint8_t>((bw_b  << 1) | (b_bit ? 1 : 0));
       }
-      g_gray_lsb[row_byte + bx] = rev_lsb_b;
-      g_gray_msb[row_byte + bx] = rev_msb_b;
-      g_bw_curr[row_byte + bx]  = bw_b;
+      g_plane_a[row_byte + bx] = red_b;
+      g_plane_b[row_byte + bx] = bw_b;
     }
   }
 
   if (changed_px == 0 && !from_clean_white) return true;
 
   const unsigned long t0 = millis();
-  epd_wake_and_init_silent();
+  bool ok = epd_wake_and_init_silent();
 
-  // Pass 1: Revert ONLY changed grey pixels back to their base B&W state
-  if (any_revert) {
+  // Pass 1: Strict-0V full-saturation B&W base pass on changed pixels only
+  if (ok && changed_px > 0) {
     epd_set_full_ram_area();
-    epd_write_ram(0x24, g_gray_lsb, kBwBytes);
-    epd_write_ram(0x26, g_gray_msb, kBwBytes);
-    epd_load_custom_lut(kLutGrayscaleRevert);
+    epd_write_ram(0x26, g_plane_a, kBwBytes);
+    epd_write_ram(0x24, g_plane_b, kBwBytes);
+    epd_load_custom_lut(kLutPartialBW);
     epd_cmd(0x21);
     epd_data(0x00);
     epd_data(0x00);
     epd_cmd(0x22);
     epd_data(0x0C);
     epd_cmd(0x20);
-    epd_wait_busy();
+    ok = epd_wait_busy() && ok;
   }
 
-  // Pass 2: Flashless B&W diff (only if any pixel changed its base B&W polarity)
-  if (any_bw_change) {
-    epd_set_full_ram_area();
-    epd_write_ram(0x26, g_bw_prev, kBwBytes);
-    epd_write_ram(0x24, g_bw_curr, kBwBytes);
-    epd_cmd(0x21);
-    epd_data(0x00);
-    epd_data(0x00);
-    epd_cmd(0x22);
-    epd_data(0x3C);
-    epd_cmd(0x20);
-    epd_wait_busy();
-  }
-
-  // Pass 3: Overlay new greyscale ONLY on pixels that changed to a grey level
-  if (any_new_gray) {
+  // Pass 2: Overlay exact grey level (DG/MG/LG) ONLY on changed grey pixels
+  if (ok && any_new_gray) {
     for (int ny = 0; ny < kPanelH; ny++) {
       const int cy = g_flip_screen ? (kPanelH - 1 - ny) : ny;
       const size_t row_byte = static_cast<size_t>(ny) * (kPanelW / 8);
       const size_t prev_row_off = static_cast<size_t>(cy) * kPanelW;
       for (int bx = 0; bx < kPanelW / 8; bx++) {
-        uint8_t n_lsb_b = 0, n_msb_b = 0;
+        uint8_t n_msb_b = 0, n_lsb_b = 0;
         const int nx_base = bx * 8;
         for (int bit = 0; bit < 8; bit++) {
           const int nx = nx_base + bit;
@@ -370,16 +357,16 @@ bool push_custom_5g_impl(LevelGetter get_new_lvl, bool from_clean_white, const c
           const uint8_t new_l = get_new_lvl(cx, cy);
           bool lsb = false, msb = false, bw_unused = false;
           if (new_l != old_l) level_to_bits(new_l, bw_unused, lsb, msb);
-          n_lsb_b = static_cast<uint8_t>((n_lsb_b << 1) | (lsb ? 1 : 0));
           n_msb_b = static_cast<uint8_t>((n_msb_b << 1) | (msb ? 1 : 0));
+          n_lsb_b = static_cast<uint8_t>((n_lsb_b << 1) | (lsb ? 1 : 0));
         }
-        g_gray_lsb[row_byte + bx] = n_lsb_b;
-        g_gray_msb[row_byte + bx] = n_msb_b;
+        g_plane_a[row_byte + bx] = n_msb_b;  // 0x26 RED = MSB
+        g_plane_b[row_byte + bx] = n_lsb_b;  // 0x24 BW  = LSB
       }
     }
     epd_set_full_ram_area();
-    epd_write_ram(0x24, g_gray_lsb, kBwBytes);
-    epd_write_ram(0x26, g_gray_msb, kBwBytes);
+    epd_write_ram(0x26, g_plane_a, kBwBytes);
+    epd_write_ram(0x24, g_plane_b, kBwBytes);
     epd_load_custom_lut(kLutGrayscale);
     epd_cmd(0x21);
     epd_data(0x00);
@@ -387,22 +374,28 @@ bool push_custom_5g_impl(LevelGetter get_new_lvl, bool from_clean_white, const c
     epd_cmd(0x22);
     epd_data(0x0C);
     epd_cmd(0x20);
-    epd_wait_busy();
+    ok = epd_wait_busy() && ok;
   }
 
-  epd_power_off_and_sleep();
+  ok = epd_power_off_and_sleep() && ok;
+
+  if (!ok) {
+    // Panel timed out mid-update: invalidate tracked state so the next push forces a Clean refresh.
+    g_has_frame = false;
+    Serial.printf("%s: TIMEOUT after %lu ms — next update will force Clean\n", tag, millis() - t0);
+    return false;
+  }
 
   // Commit new physical glass state
   for (int cy = 0; cy < kPanelH; cy++) {
     uint8_t *dst = g_prev_lvl + static_cast<size_t>(cy) * kPanelW;
     for (int cx = 0; cx < kPanelW; cx++) dst[cx] = get_new_lvl(cx, cy);
   }
-  memcpy(g_bw_prev, g_bw_curr, kBwBytes);
   g_has_frame = true;
 
-  Serial.printf("%s: %s (%lu ms, %u px, rev=%d bw=%d gray=%d)\n", tag,
+  Serial.printf("%s: %s (%lu ms, %u px, gray=%d)\n", tag,
                 from_clean_white ? "clean + 5G" : "fast 5G", millis() - t0,
-                static_cast<unsigned>(changed_px), any_revert, any_bw_change, any_new_gray);
+                static_cast<unsigned>(changed_px), any_new_gray);
   return true;
 }
 

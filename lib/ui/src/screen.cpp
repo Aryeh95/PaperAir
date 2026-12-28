@@ -21,7 +21,7 @@ namespace lim = air::limits;
 constexpr int kMargin = 28;
 constexpr int kTopY = 32;                    // the top line's baseline
 constexpr int kHeadY = 78, kHeadStep = 40, kSubStep = 28, kWrapStep = 24;
-constexpr int kHeroOff = 68, kNoteOff = 31, kChartOff = 48;   // below the last line of words
+constexpr int kHeroOff = 68, kNoteOff = 35, kChartOff = 52;   // below the last line of words
 constexpr int kBottom = 414, kSideX = 506, kMainW = 440, kRestY = 466;
 constexpr int kTrendY[3] = {78, 204, 330};
 constexpr int kTrendH = 56;
@@ -172,13 +172,13 @@ Hero hero(const ScreenData &d) {
   } else {   // automatic
     switch (a.topic) {
       case Topic::CO2:
-        note = a.mood == Mood::Urgent ? "Above 1,500: ventilate now"
-               : a.mood == Mood::Act  ? "Above 1,000: time to ventilate"
+        note = a.mood == Mood::Urgent ? "Ventilate now"
+               : a.mood == Mood::Act  ? "Time to ventilate"
                                       : "Starting to build";
         break;
       case Topic::Particles:
         m = Metric::PM25;
-        note = a.mood == Mood::Urgent ? "Above 35: run the purifier on high" : "Above 15: run the purifier";
+        note = a.mood == Mood::Urgent ? "Run the purifier on high" : "Run the purifier";
         break;
       case Topic::HCHO: m = Metric::HCHO; break;
       case Topic::VOC: m = Metric::VOC; break;
@@ -417,7 +417,7 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   const Plot p = plot_of(d, h.metric);
 #if defined(BOARD_XIAO_EE05)
   const int hero_off  = two_lines ? (kHeroOff - 6) : kHeroOff;
-  const int chart_off = two_lines ? (kChartOff - 6) : kChartOff;
+  const int chart_off = two_lines ? (kChartOff - 4) : kChartOff;
 #else
   const int hero_off  = kHeroOff;
   const int chart_off = kChartOff;

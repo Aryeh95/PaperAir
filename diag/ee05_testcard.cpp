@@ -58,7 +58,7 @@ void draw_box_border(int x0, int y0, int w, int h, uint8_t lvl = kK) {
 }
 
 // Rasterize anti-aliased text via M5Canvas onto a white scratch area, then blit into g_levels
-// using PaperAir's exact epd_ee05 quantization (v<=130 -> K, <=210 -> DG, <=236 -> LG, >236 -> W)
+// using PaperAir's exact 5-level epd_ee05 quantization (v<=55 K, <=125 DG, <=180 MG, <=236 LG, >236 W)
 // or a forced flat shade for contrast-ladder comparison.
 void blit_canvas_to_levels(int x0, int y0, int w, int h, int forced_even = -1, int forced_odd = -1) {
   const size_t stride = canvas.bufferLength() / static_cast<size_t>(kH);
@@ -70,10 +70,11 @@ void blit_canvas_to_levels(int x0, int y0, int w, int h, int forced_even = -1, i
       const uint8_t v = src[x];
       if (v > 236) continue;  // transparent white
       if (forced_even >= 0) {
-        if (v <= 148) dst[x] = ((x ^ y) & 1) ? static_cast<uint8_t>(forced_odd) : static_cast<uint8_t>(forced_even);
+        if (v <= 125) dst[x] = ((x ^ y) & 1) ? static_cast<uint8_t>(forced_odd) : static_cast<uint8_t>(forced_even);
       } else {
-        if (v <= 130)      dst[x] = kK;
-        else if (v <= 210) dst[x] = kDG;
+        if (v <= 55)       dst[x] = kK;
+        else if (v <= 125) dst[x] = kDG;
+        else if (v <= 180) dst[x] = kMG;
         else               dst[x] = kLG;
       }
     }
@@ -140,10 +141,10 @@ void render_card(bool clean) {
   fill_rect_lvl(20, 232, 760, 2, kDG, kDG);
 
   // --- Row 3 Left: Sample PaperAir Headline + Hero + 3-Shade Chart Comparison ---
-  draw_text(serif_head, "Open a window.", 24, 272);
-  draw_text(sans_body, "CO2 has been building for about 2 hours.", 24, 298);
-  draw_text(serif_hero, "1,180", 20, 358);
-  draw_text(sans_strong, "ppm CO2", 185, 358);
+  draw_text(serif_head, "Open a window.", 24, 266);
+  draw_text(sans_body, "CO2 has been building for about 2 hours.", 24, 290, textdatum_t::baseline_left, kDG, kDG);
+  draw_text(serif_hero, "1,180", 20, 356);
+  draw_text(sans_strong, "ppm CO2", 205, 356);
 
   // 3-band shaded chart comparison (LG/L1 | MG/L2 | LG+W 2+3)
   const int cx0 = 24, cy0 = 376, cw = 432, ch = 68;

@@ -25,3 +25,5 @@ jobs:
           pio run -e paperdiy
       - name: EE05 firmware
         run: pio run -e ee05
+      - name: EE05 test card
+        run: pio run -e ee05-testcard
