@@ -24,7 +24,7 @@ constexpr int kPanelW = Panel426::WIDTH;   // 800
 constexpr int kPanelH = Panel426::HEIGHT;  // 480
 constexpr size_t kBwBytes = (kPanelW * kPanelH) / 8;  // 48,000 bytes
 
-bool g_flip_screen = true;
+bool g_flip_screen = false;
 bool g_has_frame = false;
 uint8_t *g_prev_lvl = nullptr;     // 800x480 physical glass level tracker (0=K, 1=DG, 2=LG, 3=W, 4=MG)
 uint8_t *g_plane_a = nullptr;      // 48 KB 1-bit scratch (SSD1677 0x26 RED/OLD RAM)
@@ -402,7 +402,9 @@ bool push_custom_5g_impl(LevelGetter get_new_lvl, bool from_clean_white, const c
 }  // namespace
 
 void begin(bool flip_screen) {
-  g_flip_screen = flip_screen;
+  // In the EE05 enclosure (buttons on top, USB-C on left, FPC on right), native panel scan
+  // orientation is right-side-up when config::kFlipScreen is true (matching the PaperDIY enclosure).
+  g_flip_screen = !flip_screen;
   ensure_buffers();
 
   pinMode(kPinPwr, OUTPUT);
@@ -413,7 +415,7 @@ void begin(bool flip_screen) {
   SPI.begin(kPinSck, kPinMiso, kPinMosi, kPinCs);
 
   epd.init(115200, false, 10, false, SPI, SPISettings(4000000, MSBFIRST, SPI_MODE0));
-  epd.setRotation(flip_screen ? 2 : 0);
+  epd.setRotation(g_flip_screen ? 2 : 0);
 }
 
 void push(const M5Canvas &canvas, RefreshMode mode) {
