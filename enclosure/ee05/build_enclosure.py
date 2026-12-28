@@ -183,7 +183,7 @@ SEN66_BOSS_PTS = [
 # at Z = 1.50..1.96 mm (0.70+ mm clear of Z = 0.0..0.8 mm outer ribs), PCB back at Z = 5.30 mm, boss at Z = 5.15 mm.
 SFA_W = 17.0
 SFA_H = 14.7
-SFA_TOL = 0.20         # 0.20 mm/side snug pocket (17.40 x 15.10 mm)
+SFA_TOL = 0.10         # 0.10 mm/side snug fit-tested pocket (17.20 x 14.90 mm, zero rattle)
 SFA_X0 = 23.0          # PCB X in [23.0, 40.0], Y in [16.5, 31.2]
 SFA_Y0 = 16.5
 # Real breakout has the 10.0x13.0 mm SFA40 sub-board ~0.15 mm from the -X edge (away from +X wires),
@@ -483,7 +483,7 @@ def build_rear_housing():
         cq.Workplane("XY")
         .workplane(offset=REAR_WALL_T)
         .center(SFA_X0 + SFA_W + 0.2, sfa_cy)
-        .rect(5.0, 12.5)
+        .rect(5.0, 10.5)
         .extrude(sfa_wall_h + 1.0)
     )
     # Guided anti-rotation notch in bottom (-Y) pocket wall for 04_sfa40_retainer arm (7.0 mm wide)
