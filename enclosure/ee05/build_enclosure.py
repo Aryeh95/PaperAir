@@ -544,7 +544,13 @@ def build_rear_housing():
         .rect(SFA_NOTCH_W, 4.0)
         .extrude(REAR_WALL_T + BAFFLE_H - SFA_NOTCH_Z0 + 1.0)
     )
-    body = body.union(baffle.cut(wire_notch).cut(sfa_wire_notch))
+    baffle_notched = baffle.cut(wire_notch).cut(sfa_wire_notch)
+    # Round all 8 cable-notch corners (bottom U-fillets + top entry lips, R=2.0 mm, 100% support-free)
+    notch_edges = baffle_notched.edges("|Y").filter(
+        lambda e: -8.0 < e.Center().x < 28.0 and e.Center().z > REAR_WALL_T + 1.0
+    )
+    baffle_notched = baffle_notched.newObject(notch_edges.vals()).fillet(2.0)
+    body = body.union(baffle_notched)
 
     # --- UPPER ZONE: Seeed EE05 Board (4x M2x3 Standoffs) ---
     for bx, by in EE05_HOLES:
