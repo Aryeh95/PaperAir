@@ -8,8 +8,8 @@ Compact 15-Degree Wedge 3D-Printable Enclosure (119 x 84 mm, Seeed-matched slim 
 
 Fasteners (per CNC Kitchen Dimensions & Design Guidelines):
   - Main shell (4x): CNC Kitchen M3x5.7 heat-set inserts (hole D2=4.0 mm, depth 6.8 mm, boss OD 7.6 mm)
-  - Internal PCBs & retainers (15x): CNC Kitchen M2x3 heat-set inserts (hole D2=3.2 mm, depth 4.2 mm, boss OD 6.0-6.4 mm)
-  - Rear M3 holes: 90-deg countersinks (DIN 7991 / ISO 10642 M3 flat-head) for zero mid-air overhangs
+  - Internal PCBs & retainers (11x): CNC Kitchen M2x3 heat-set inserts (hole D2=3.2 mm, depth 4.2 mm, boss OD 6.0-6.2 mm)
+  - Rear M3 holes: Deep recessed counterbores (Ø6.4 mm with 2-step support-free sequential bridges) sized for 4x identical M3x20 socket-head cap screws (DIN 912 / ISO 4762)
 
 Form Factor:
   - 15-degree wedge profile: flat vertical rear wall (Z=0), flat horizontal desk base (Y=0) & top deck,
@@ -75,8 +75,10 @@ M3_STD_HOLE_D = 4.0
 M3_STD_DEPTH = 6.8     # L=5.7 + 1.1 mm
 M3_BOSS_OD = 7.6       # >= 4.0 + 2*1.6 = 7.2 mm
 M3_CLEAR_D = 3.4
-M3_CSK_D = 6.4         # 90-deg countersink for M3 flat-head (DIN 7991)
-M3_CSK_DEPTH = (M3_CSK_D - M3_CLEAR_D) / 2.0   # 1.50 mm
+M3_CBORE_D = 6.4       # Counterbore for M3 socket-head cap screw (DIN 912 Ø5.5 mm head) / button-head (Ø5.7 mm)
+M3_CBORE_BOSS_OD = 9.6 # 1.60 mm radial wall around Ø6.4 mm counterbore
+M3_SHANK_LEN = 14.8    # Uniform pillar length from counterbore seat to split plane -> 4x M3x20 SHCS = 5.2 mm insert engagement!
+M3_BRIDGE_STEP = 0.25  # 2-step sequential bridge (0.25 + 0.25 mm) for support-free flat SHCS counterbore ceiling
 
 M2_SHORT_HOLE_D = 3.2
 M2_SHORT_DEPTH = 4.2   # L=3.0 + 1.2 mm
@@ -303,42 +305,68 @@ def build_rear_housing():
     )
     body = outer.cut(inner)
 
-    # --- 4x Main M3 Screw Pillars (straight along +Z from rear Z=0 to split plane, 90-deg countersunk) ---
+    # --- 4x Main M3 Screw Pillars (deep recessed Ø6.4 mm counterbores for 4x identical M3x20 SHCS) ---
+    split_cutter = (
+        cq.Workplane(front_plane(-FRONT_D))
+        .rect(OUTER_W + 40.0, OUTER_H + 40.0)
+        .extrude(40.0)
+    )
     for x, y in MAIN_M3_PTS:
-        z_end = z_split_at(y) + 4.0   # extend slightly past split plane, then trim flush to split plane!
-        pillar = (
+        z_sp = z_split_at(y)
+        z_end = z_sp + 4.0     # extend slightly past split plane, then trim flush to split plane!
+        cbore_d = z_sp - M3_SHANK_LEN   # 5.04 mm (top) / 23.69 mm (bottom) -> uniform 14.80 mm shank to split plane
+        pillar_upper = (
             cq.Workplane("XY")
             .workplane(offset=0.0)
             .center(x, y)
             .circle(M3_BOSS_OD / 2.0)
             .extrude(z_end)
         )
-        # Trim pillar cleanly at the 15-deg split plane
-        split_cutter = (
-            cq.Workplane(front_plane(-FRONT_D))
-            .rect(OUTER_W + 40.0, OUTER_H + 40.0)
-            .extrude(40.0)
-        )
-        pillar = pillar.cut(split_cutter)
-        body = body.union(pillar)
-
-        thru = (
-            cq.Workplane("XY")
-            .workplane(offset=-1.0)
-            .center(x, y)
-            .circle(M3_CLEAR_D / 2.0)
-            .extrude(z_end + 2.0)
-        )
-        csk = (
+        pillar_lower = (
             cq.Workplane("XY")
             .workplane(offset=0.0)
             .center(x, y)
-            .circle(M3_CSK_D / 2.0)
-            .workplane(offset=M3_CSK_DEPTH)
-            .circle(M3_CLEAR_D / 2.0)
-            .loft(ruled=True)
+            .circle(M3_CBORE_BOSS_OD / 2.0)
+            .extrude(cbore_d + 1.6)
         )
-        body = body.cut(thru).cut(csk)
+        # Keep pillar cleanly inside outer shell and flush at the 15-deg split plane
+        pillar = pillar_upper.union(pillar_lower).cut(split_cutter).intersect(outer)
+        body = body.union(pillar)
+
+        # Support-free flat-bottomed SHCS counterbore via 2-step sequential bridge (no drill-out needed):
+        #   Z = 0 .. cbore_d                      : Ø6.4 mm cylindrical counterbore
+        #   Z = cbore_d .. cbore_d + 0.25         : 3.4 x 6.4 mm bridge slot
+        #   Z = cbore_d + 0.25 .. cbore_d + 0.50  : 3.4 x 3.4 mm square bridge
+        #   Z = cbore_d + 0.50 .. z_end           : Ø3.4 mm clearance bore
+        cbore = (
+            cq.Workplane("XY")
+            .workplane(offset=-1.0)
+            .center(x, y)
+            .circle(M3_CBORE_D / 2.0)
+            .extrude(cbore_d + 1.0)
+        )
+        bridge1 = (
+            cq.Workplane("XY")
+            .workplane(offset=cbore_d)
+            .center(x, y)
+            .rect(M3_CLEAR_D, M3_CBORE_D)
+            .extrude(M3_BRIDGE_STEP)
+        )
+        bridge2 = (
+            cq.Workplane("XY")
+            .workplane(offset=cbore_d + M3_BRIDGE_STEP)
+            .center(x, y)
+            .rect(M3_CLEAR_D, M3_CLEAR_D)
+            .extrude(M3_BRIDGE_STEP)
+        )
+        thru = (
+            cq.Workplane("XY")
+            .workplane(offset=cbore_d + 2.0 * M3_BRIDGE_STEP)
+            .center(x, y)
+            .circle(M3_CLEAR_D / 2.0)
+            .extrude(z_end - cbore_d + 2.0)
+        )
+        body = body.cut(cbore).cut(bridge1).cut(bridge2).cut(thru)
 
     # --- SEN66 Airflow Cutouts (exact Sensirion SEN6x front-face apertures from PS_CD_SEN6x_D1.STEP) ---
     # 1. Bottom-right PM / optical-VOC window: 6.10 x 6.10 mm rounded square (R=1.00 mm) at (6.70, 6.30)
