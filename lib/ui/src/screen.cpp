@@ -20,7 +20,7 @@ namespace lim = air::limits;
 #if defined(BOARD_XIAO_EE05)
 constexpr int kMargin = 28;
 constexpr int kTopY = 32;                    // the top line's baseline
-constexpr int kHeadY = 78, kHeadStep = 40, kSubStep = 28, kWrapStep = 24;
+constexpr int kHeadY = 78, kHeadStep = 43, kSubStep = 28, kWrapStep = 24;
 constexpr int kHeroOff = 68, kNoteOff = 35, kChartOff = 52;   // below the last line of words
 constexpr int kBottom = 414, kSideX = 506, kMainW = 440, kRestY = 466;
 constexpr int kTrendY[3] = {78, 204, 330};
@@ -416,7 +416,7 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   const Hero h = hero(d);
   const Plot p = plot_of(d, h.metric);
 #if defined(BOARD_XIAO_EE05)
-  const int hero_off  = two_lines ? (kHeroOff - 6) : kHeroOff;
+  const int hero_off  = two_lines ? (kHeroOff - 4) : kHeroOff;
   const int chart_off = two_lines ? (kChartOff - 4) : kChartOff;
 #else
   const int hero_off  = kHeroOff;
