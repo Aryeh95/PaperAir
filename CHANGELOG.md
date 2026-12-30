@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.4
+
+- The web page's Outside card no longer says PM2.5 twice.
+
 ## 2.4.3
 
 - Outdoor air no longer depends on the time server. If the clock isn't set a minute after joining

@@ -85,6 +85,11 @@ with sync_playwright() as pw:
         now["hcho_fitted"]=True
         device["sfa40"]="warming up"
         assert tab.is_hidden("#format")
+        assert tab.inner_text("#outside").count("PM2.5") == 1
+        now["outdoor"]["dominant"]="OZONE"
+        tab.evaluate("load()")
+        assert "AirNow · OZONE" in tab.inner_text("#outside")
+        now["outdoor"]["dominant"]="PM2.5"
         device["storage"]=False
         tab.evaluate("load()")
         assert tab.is_visible("#format") and "Not working" in tab.inner_text("#device")

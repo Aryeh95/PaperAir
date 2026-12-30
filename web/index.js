@@ -382,7 +382,7 @@ function render() {
   ao.children[1].textContent = o.ok ? o.aqi : "--";
   ao.children[2].textContent = o.ok ? o.category : "no reading";
   tiles();
-  $("outside").innerHTML = o.ok ? `<div class="outbig"><b style="color:${aqiColor(o.aqi)}">${o.aqi}</b><div><div class="cat">${esc(o.category)}</div><div class="muted">${o.pm25!=null?`${o.estimated?"Estimated ":""}PM2.5 ${f(o.pm25,1)} µg/m³ · `:""}${esc(o.source||"outdoor sensor")} ${o.dominant?" · "+esc(o.dominant):""}</div><div class="muted" style="font-size:13px">updated ${esc(o.age)}</div></div></div>` : '<span class="muted">No outdoor reading yet. Add a PurpleAir or AirNow key in Settings.</span>';
+  $("outside").innerHTML = o.ok ? `<div class="outbig"><b style="color:${aqiColor(o.aqi)}">${o.aqi}</b><div><div class="cat">${esc(o.category)}</div><div class="muted">${o.pm25!=null?`${o.estimated?"Estimated ":""}PM2.5 ${f(o.pm25,1)} µg/m³ · `:""}${esc(o.source||"outdoor sensor")}${o.dominant&&!(o.dominant=="PM2.5"&&o.pm25!=null)?" · "+esc(o.dominant):""}</div><div class="muted" style="font-size:13px">updated ${esc(o.age)}</div></div></div>` : '<span class="muted">No outdoor reading yet. Add a PurpleAir or AirNow key in Settings.</span>';
   const d = now.device;
   $("device").innerHTML = kv([
     ["Wi-Fi", bars(d.rssi) + esc(d.ssid) + ` <span class="muted">${d.rssi} dBm</span>`],
