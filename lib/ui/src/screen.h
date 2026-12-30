@@ -3,7 +3,7 @@
 //   main    one sentence saying what to do, one reading large with its plot, three smaller
 //           plots beside it, and the other readings in a line along the bottom
 //   trends  24-hour charts (Key B)
-// The same code runs on the PaperDIY and in the desktop preview.
+// The same code runs on the device and in the desktop simulator.
 #include <M5GFX.h>
 
 #include <ctime>

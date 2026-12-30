@@ -1,12 +1,20 @@
 # Enclosures
 
-For the Seeed XIAO ePaper Display Board EE05 with Seeed's 4.26" panel, use the
-**[15° desktop enclosure](ee05)**, made for the PaperAir sensor carrier. An earlier design that
-reuses Seeed's own frame is further down, under **[EE05 case](#ee05-case)**.
+**Building a PaperAir? Use the [15° desktop enclosure](ee05).** It's made for the EE05, its 4.26"
+panel and the PaperAir sensor carrier.
 
-Three ways to house the PaperDIY with the sensors:
+![The 15° desktop enclosure from the front and the back, and exploded](ee05/render.png)
 
-- **[Saddle](#saddle)** (recommended): the PaperDIY in M5Stack's own case, standing in a one-piece
+The rest of this page is about older designs, kept for reference:
+
+- **[EE05 case](#ee05-case)**: a back for the frame from Seeed's EN05 kit, from before the sensor
+  carrier.
+- Three ways to house the PaperDIY, which is end of life:
+  [saddle](#saddle), [slim frame](#slim-frame) and [desk stand](#desk-stand).
+
+## PaperDIY cases compared
+
+- **[Saddle](#saddle)** (the best of the three): the PaperDIY in M5Stack's own case, standing in a one-piece
   saddle with the sensors in a foot behind it. M5Stack's parts do all the fitting of the panel,
   board and buttons.
 - **[Slim frame](#slim-frame)**: for the bare board and panel, without M5Stack's case. A thin
@@ -17,6 +25,8 @@ Three ways to house the PaperDIY with the sensors:
 All three need `kFlipScreen = true` in `include/config.h`, because the PaperDIY's buttons end up on top.
 
 ## EE05 case
+
+*An earlier design. The [15° desktop enclosure](ee05) replaces it.*
 
 For the Seeed XIAO ePaper Display Board EE05 with Seeed's 4.26" panel (the EN05 4.26 kit). The
 front is **Seeed's own frame from the kit**, unchanged. Everything behind it is one printed part

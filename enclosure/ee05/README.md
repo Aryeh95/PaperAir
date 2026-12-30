@@ -7,6 +7,8 @@ Compact **119 × 84 mm** (Seeed-matched slim bezels) 15°-tilted, support-free 3
 - Sensirion SEN66 (lower zone, snug `55.10 × 25.50 mm` pocket with asymmetric corner radii + exact 5-aperture rear shroud/windows + bolt-down hold-down strap with 2× M2×3 inserts)
 - Sensirion SFA40 formaldehyde breakout (lower zone, face-down over a dedicated open rear membrane grill)
 
+![The enclosure from the front and the back, and exploded to show the parts inside](render.png)
+
 ## Printable Parts (`stl/` and `step/`)
 
 | File | Qty | Print Orientation | Supports |

@@ -1,4 +1,4 @@
-// PaperAir: an air quality display for the Seeed EE05 and the M5Stack PaperDIY.
+// PaperAir: an air quality display for the Seeed EE05 (and the M5Stack PaperDIY, end of life).
 //
 // Reads the SEN66 (and an SFA40 if there is one) every second, fetches outdoor air every 10
 // minutes, and redraws the e-paper screen when something worth showing has changed.

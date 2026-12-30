@@ -18,12 +18,12 @@ jobs:
       - name: Unit tests
         run: pio test -e native
       - name: Firmware (without secrets.h)
-        run: pio run -e paperdiy
+        run: pio run -e ee05
       - name: Firmware (with secrets.example.h)
         run: |
           cp include/secrets.example.h include/secrets.h
-          pio run -e paperdiy
-      - name: EE05 firmware
-        run: pio run -e ee05
+          pio run -e ee05
       - name: EE05 test card
         run: pio run -e ee05-testcard
+      - name: PaperDIY firmware (end of life; just check it still builds)
+        run: pio run -e paperdiy

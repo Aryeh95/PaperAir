@@ -14,11 +14,11 @@ constexpr bool kClock24h = false;
 // humidity is corrected to match.
 constexpr float kTemperatureOffsetC = 0.0f;
 
-// Turn the picture upside down. True for the enclosures here, which stand the PaperDIY with its
-// buttons on top; false for the PaperDIY as it ships.
+// Which way up the picture is. True for the enclosures here, which have the buttons on top; false
+// turns it upside down.
 constexpr bool kFlipScreen = true;
 
-// The red LED on the back of the board, next to the power switch. It's the power chip's power
+// PaperDIY only: the red LED on the back of the board, next to the power switch. It's the power chip's power
 // indicator; off by default, since the display is on all the time anyway.
 constexpr bool kPowerLed = false;
 

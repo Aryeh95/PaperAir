@@ -1,7 +1,7 @@
 #pragma once
 // Firmware updates over Wi-Fi, two ways, and the safety net under both:
 //
-//   pio run -e paperdiy-ota -t upload     from PlatformIO (ArduinoOTA, port 3232, the web password)
+//   pio run -e ee05-ota -t upload         from PlatformIO (posts to /update with the web password)
 //   the Firmware card on /settings        upload a firmware.bin from a browser
 //
 // A freshly installed firmware boots "pending": if it crashes, hangs or is restarted before it has

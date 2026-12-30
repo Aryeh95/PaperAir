@@ -211,13 +211,13 @@ input[type=file]{padding:8px}
 <p class="hint">Needed to open the dashboard from your network. Leave empty to keep the current one; enter a single space to remove it.</p></div>
 <div class="save"><a class="btn" href="%BACK%">Cancel</a><button class="btn p" style="padding:11px 22px">Save</button></div>
 </form>
-<h2>Setup hotspot</h2><div class="card"><p class="muted" style="margin:0 0 12px">Opens the PaperAir-Setup hotspot (password <b>paperair</b>) for 15 minutes so a phone can change these settings without the network. Holding the lower button (G3) for 3 seconds does the same.</p>
+<h2>Setup hotspot</h2><div class="card"><p class="muted" style="margin:0 0 12px">Opens the PaperAir-Setup hotspot (password <b>paperair</b>) for 15 minutes so a phone can change these settings without the network. Holding the REFRESH button for 3 seconds does the same.</p>
 <button class="btn" onclick="fetch('/api/setup',{method:'POST'}).then(()=>alert('Hotspot opened. Join PaperAir-Setup and open http://192.168.4.1/'))">Open hotspot</button></div>
 <h2>Firmware</h2><div class="card"><p style="margin:0 0 4px">Running <b>%VER%</b>, built %BUILD%.</p><p class="hint" style="margin:0 0 14px">%PENDING%</p>
-<label>Install a firmware.bin (from .pio/build/paperdiy/ after pio run)</label><input type="file" id="fw" accept=".bin">
+<label>Install a firmware.bin (from .pio/build/ee05/ after pio run)</label><input type="file" id="fw" accept=".bin">
 <div class="btns" style="margin-top:12px"><button type="button" class="btn p" id="fwbtn" onclick="upload()">Install</button>%ROLLBACK%</div>
 <div id="prog" style="display:none;margin-top:14px"><div class="bar"><i id="progb"></i></div><p class="hint" id="progt"></p></div>
-<p class="hint" style="margin-top:14px">Or without a cable from PlatformIO: <b>pio run -e paperdiy-ota -t upload</b>. Either way the settings and the 24-hour history stay. A new firmware that fails early rolls back to this one by itself.</p></div>
+<p class="hint" style="margin-top:14px">Or without a cable from PlatformIO: <b>pio run -e ee05-ota -t upload</b>. Either way the settings and the 24-hour history stay. A new firmware that fails early rolls back to this one by itself.</p></div>
 <script>
 document.querySelectorAll("select[data-v]").forEach(s=>s.value=s.dataset.v);
 function ipm(){document.getElementById("static").style.display=document.querySelector("[name=ipmode]:checked").value=="static"?"":"none"}ipm();
