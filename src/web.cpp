@@ -242,6 +242,7 @@ void handle_now() {
   dev["pending"] = ota_pending();
   dev["sen66"] = hooks.sen66_status ? hooks.sen66_status() : String("unknown");
   dev["sfa40"] = air::sfa_text(d.sfa);
+  dev["storage"] = !hooks.storage_ok || hooks.storage_ok();
   dev["page"] = ui::page_name(d.page);
   String out;
   serializeJson(doc, out);
@@ -728,6 +729,18 @@ void web_begin(const WebHooks &h) {
           Update.abort();
         }
       });
+  server.on("/api/format", HTTP_POST, [] {
+    if (!require_login(false)) return;
+    if (!hooks.repair_storage || hooks.storage_ok()) {
+      server.send(409, "application/json", "{\"error\":\"storage is working\"}");
+      return;
+    }
+    esp_task_wdt_reset();
+    if (hooks.repair_storage())
+      server.send(200, "application/json", "{\"ok\":true}");
+    else
+      server.send(500, "application/json", "{\"error\":\"could not format\"}");
+  });
   server.on("/api/restart", HTTP_POST, [] {
     if (!require_login(false)) return;
     server.send(200, "application/json", "{\"ok\":true}");

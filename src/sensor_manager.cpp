@@ -244,6 +244,7 @@ void sensors_begin(bool mounted) {
 
   load_voc_state();
 }
+void sensors_storage(bool mounted) { history_fs = mounted; }
 void keep_voc_state(bool force) { save_voc(force); }
 static String ago_text(unsigned long ms) {
   const unsigned long s = ms / 1000;

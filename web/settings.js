@@ -139,7 +139,24 @@ function previewLayout() {
     c.stroke();
   });
   text("Last " + fields.pl_hrs.value + " hours", 26, 419);
-  text([fields.units.value == "f" ? "72°F · 44% RH · HCHO 15 ppb · Indoor AQI 17" : "22°C · 44% RH · HCHO 15 ppb · Indoor AQI 17", "HCHO 15 ppb · PM10 4.1 · PM1 2.5 · Indoor AQI 17", ""][fields.footer.value], 26, 462);
+  const temp = fields.units.value == "f" ? ["Temp", "72.0", "°F"] : ["Temp", "22.2", "°C"],
+    aqi = ["Indoor AQI", "17", ""];
+  const parts = [
+    [temp, ["RH", "44", "%"], ["HCHO", "15", " ppb"], aqi],
+    ["PM1", "PM10", "HCHO", "CO₂", "PM2.5", "VOC", "NOx"].filter(n => !used.some(m => names[m] == n)).map(n => [n, values[names.indexOf(n)], n == "HCHO" ? " ppb" : n == "CO₂" ? " ppm" : n == "PM2.5" ? " µg/m³" : ""]).concat([aqi]),
+    []
+  ][fields.footer.value];
+  let x = 26;
+  parts.forEach(([label, value, unit], i) => {
+    if (i) {
+      c.fillRect(x + 16, 446, 2, 20);
+      x += 34
+    }
+    for (const [s, font] of [[label + " ", "18px sans-serif"], [value, "bold 20px sans-serif"], [unit, "18px sans-serif"]]) {
+      text(s, x, 462, font);
+      x += c.measureText(s).width
+    }
+  });
 }
 previewLayout();
 for (const b of document.querySelectorAll("[data-check]")) b.onclick = async () => {

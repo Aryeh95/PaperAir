@@ -65,7 +65,12 @@ inline Advice advise(const Readings &r, const History &h, const Outdoor &out, bo
   Advice a;
   const float co2 = r[Metric::CO2], pm25 = r[Metric::PM25], nox = r[Metric::NOx];
   const float hcho = r[Metric::HCHO], voc = r[Metric::VOC];
-  const auto state = assess(r, out, prev ? prev->assessment : Assessment{}, voc_alerts, co2_alerts, targets);
+  const Assessment last = prev ? prev->assessment : Assessment{};
+  auto state = assess(r, out, last, voc_alerts, co2_alerts, targets);
+  // Each change of headline redraws the screen at once, so noise around the threshold mustn't flip it
+  const auto fall = trend(h, Metric::CO2);
+  state.co2Falling = fall.delta <= -(last.co2Falling ? kCo2FallingKeep : kCo2Falling);
+  state.pmFalling = trend(h, Metric::PM25).delta < -(last.pmFalling ? kPm25FallingKeep : kPm25Falling);
   using A = Assessment;
   if (!sensor_ok) {
     if (sensor_seen) {
@@ -99,8 +104,10 @@ inline Advice advise(const Readings &r, const History &h, const Outdoor &out, bo
       a.outdoor = std::string("Outside is ") + aqi_word(out.aqi) + " (" + aqi_txt +
                   "). Close the windows again after a few minutes.";
     } else {
-      a.headline = headline;
-      if (outdoor_clean) {
+      a.headline = window && mood == Mood::Urgent ? "Keep the window open." : headline;
+      if (window && outdoor_known) {
+        a.outdoor = std::string("Outside is ") + aqi_word(out.aqi) + " (" + aqi_txt + ").";
+      } else if (outdoor_clean) {
         a.outdoor = std::string("Outside is clean (") + aqi_txt + "), so it's a good time to air out.";
       } else if (outdoor_known) {
         a.outdoor = std::string("Outside is ") + aqi_word(out.aqi) + " (" + aqi_txt + "). A short airing is fine.";
@@ -160,19 +167,18 @@ inline Advice advise(const Readings &r, const History &h, const Outdoor &out, bo
   }
 
   a.assessment = state;
-  auto fall = trend(h, Metric::CO2);
   if (a.topic == Topic::Particles && purifier) {
-    a.headline = trend(h, Metric::PM25).direction() < 0 ? "Particles are falling." : "Purifier running.";
+    a.headline = state.pmFalling ? "Particles are falling." : "Purifier running.";
   }
   if (a.topic == Topic::CO2 && a.mood == Mood::Act && !state.restricted) {
-    if (fall.direction() < 0 && fall.delta <= -150)
+    if (state.co2Falling)
       a.headline = "CO₂ is falling.";
     else if (window)
       a.headline = "Window open. CO₂ is high.";
     else if (hvac)
       a.detail += " HVAC is running.";
   }
-  if (a.mood == Mood::Fresh && co2_alerts && fall.delta <= -150 && fall.direction() < 0) {
+  if (a.mood == Mood::Fresh && co2_alerts && state.co2Falling) {
     a.headline = "The air is clearing.";
     a.detail = "CO₂ is down " + with_commas(-fall.delta) + " ppm in " + std::to_string(fall.minutes) + " minutes.";
   }

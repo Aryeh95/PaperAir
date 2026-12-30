@@ -33,6 +33,9 @@ def serve(route):
     url = urlparse(route.request.url)
     if url.path == "/api/now":
         return route.fulfill(json=now)
+    if url.path == "/api/format":
+        device["storage"] = True
+        return route.fulfill(json=dict(ok=True))
     if url.path == "/api/check":
         return route.fulfill(body="Connected")
     if url.path == "/api/history":
@@ -81,6 +84,13 @@ with sync_playwright() as pw:
         assert "HCHO" not in tab.inner_text("#tiles")
         now["hcho_fitted"]=True
         device["sfa40"]="warming up"
+        assert tab.is_hidden("#format")
+        device["storage"]=False
+        tab.evaluate("load()")
+        assert tab.is_visible("#format") and "Not working" in tab.inner_text("#device")
+        tab.once("dialog", lambda dialog: dialog.accept())
+        tab.click("#format")
+        tab.wait_for_function("document.querySelector('#format').hidden")
         tab.goto("http://paperair.test/settings")
         tab.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
         tab.select_option("#profile","2")

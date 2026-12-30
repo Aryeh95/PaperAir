@@ -393,9 +393,11 @@ function render() {
     ["SFA40", esc(d.sfa40)],
     ["Screen", esc(d.page) + " page"],
     ["Free memory", esc(d.heap)],
+    ["Storage", d.storage === false ? '<span class="act">Not working, history won\'t survive a restart</span>' : "working"],
     ["Clock", now.time_valid ? "synced" : "not set"],
     ["Home Assistant", esc(d.mqtt || "off")]
   ]);
+  $("format").hidden = d.storage !== false;
   $("ver").innerHTML = "firmware " + esc(d.version) + " · built " + esc(d.build) + (d.pending ? ' · <span class="watch">not confirmed yet</span>' : "");
   chart()
 }
@@ -434,6 +436,24 @@ async function load() {
   } catch (e) {
     $("stamp").textContent = "Not reachable, retrying…"
   }
+}
+async function formatStorage() {
+  if (!confirm("Format the storage? If it still can't be read, this erases the saved history, 7-day to 1-year archives and night reports. Settings are kept.")) return;
+  const b = $("format");
+  b.disabled = true;
+  b.textContent = "Formatting…";
+  try {
+    const r = await fetch("/api/format", {
+      method: "POST"
+    });
+    if (!r.ok && r.status != 409) throw Error();
+    archives = {};
+  } catch {
+    alert("The storage could not be formatted. Restart PaperAir and try again.")
+  }
+  b.disabled = false;
+  b.textContent = "Format storage";
+  load()
 }
 async function act(a) {
   await fetch("/api/" + a, {

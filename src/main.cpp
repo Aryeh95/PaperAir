@@ -243,6 +243,16 @@ void setup() {
   hooks.sen66_status = sen66_status;
   hooks.in_setup = in_setup;
   hooks.enter_setup = [] { enter_setup(); };
+  hooks.storage_ok = [] { return history_fs; };
+  hooks.repair_storage = [] {
+    if (!history_fs) {
+      history_fs = repair_history();
+      sensors_storage(history_fs);
+      Serial.println(history_fs ? "Storage: working again" : "Storage: could not be formatted");
+      if (history_fs) keep_history(history, store, history_fs, true);
+    }
+    return history_fs;
+  };
   hooks.before_restart = [] {
     keep_history(history, store, history_fs, true);
     keep_voc_state(true);

@@ -18,6 +18,11 @@ bool mount_history() {
   return LittleFS.begin(true, "/littlefs", 4, "spiffs");
 }
 
+bool repair_history() {
+  // The failure at startup may have been a passing one: then nothing needs erasing
+  return LittleFS.begin(false, "/littlefs", 4, "spiffs") || LittleFS.begin(true, "/littlefs", 4, "spiffs");
+}
+
 static bool history_restored = false;
 static unsigned long history_saved_ms = 0;
 

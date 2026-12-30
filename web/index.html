@@ -46,6 +46,6 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 <div class="two"><div><h2>Outside</h2><div class="card" id="outside"></div></div>
 <div><h2>Device</h2><div class="card"><div class="kv" id="device"></div>
 <div class="btns" style="margin-top:16px"><button class="btn p sm" onclick="act('refresh')">Refresh screen</button><button class="btn sm" onclick="act('page')">Switch page</button>
-<a class="btn sm" href="/history.csv">Download CSV</a><button class="btn sm danger" onclick="if(confirm('Restart PaperAir?'))act('restart')">Restart</button></div></div></div></div>
+<a class="btn sm" href="/history.csv">Download CSV</a><button class="btn sm danger" id="format" onclick="formatStorage()" hidden>Format storage</button><button class="btn sm danger" onclick="if(confirm('Restart PaperAir?'))act('restart')">Restart</button></div></div></div></div>
 <footer>PaperAir · <span id="ver"></span> · <a href="/api/now" class="muted">JSON API</a></footer>
 </main><script><!-- script --></script></body></html>

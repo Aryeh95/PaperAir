@@ -13,6 +13,7 @@
 //   GET  /history.csv             the same as a spreadsheet
 //   POST /api/refresh             redraw the screen with a full refresh
 //   POST /api/page                switch the screen between the main and trends pages
+//   POST /api/format              repair the storage; refused while it is working
 //   POST /api/restart             reboot
 //   GET  /settings                the settings page: Wi-Fi, outdoor-air keys, password, units
 //   POST /api/setup               open the setup hotspot
@@ -33,6 +34,8 @@ struct WebHooks {
   std::function<bool()> in_setup;                 // the setup hotspot is up
   std::function<void(bool wifi_changed, bool outdoor_changed)> settings_changed;  // after the settings page saves
   std::function<void()> enter_setup;              // open the setup hotspot
+  std::function<bool()> storage_ok;               // the history can be saved to flash
+  std::function<bool()> repair_storage;           // mount it, formatting it if needed; true if it works
   std::function<void()> before_restart;           // save history before rebooting
 };
 

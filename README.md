@@ -27,7 +27,9 @@ runs the same 800×480 drawing code and five grey levels as the device and model
 The EE05 waits for a Wi-Fi address before starting clock sync and for a valid clock before
 automatic outdoor HTTPS requests. The firmware locks the network stack during DNS cache
 clears, including callbacks for pending time server lookups. A failed filesystem mount no
-longer triggers formatting unless the entire data partition is blank.
+longer triggers formatting unless the entire data partition is blank. If the storage can't be read,
+the device card on the web page says so and offers **Format storage**. It tries to read the storage
+again first and erases the saved history and archives only if that fails. Settings are kept.
 
 ## What changed in 2.4
 

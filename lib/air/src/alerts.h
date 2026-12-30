@@ -34,6 +34,9 @@ constexpr float kHchoActHyst = 5, kHchoWatchHyst = 4;
 constexpr float kVocActHyst = 15, kVocWatchHyst = 10;
 constexpr float kNoxActHyst = 5, kNoxWatchHyst = 3;
 constexpr int kOutdoorSmokeHyst = 10;
+// "Falling" wording: the drop over 15-30 minutes that starts it, and the smaller one that keeps it
+constexpr float kCo2Falling = 150, kCo2FallingKeep = 100;
+constexpr float kPm25Falling = 1, kPm25FallingKeep = 0.5f;
 }  // namespace limits
 
 // How the screen should feel
@@ -83,6 +86,7 @@ struct Assessment {
   enum Level { Normal, Watch, Act, Urgent };
   Level levels[kMetrics]{};
   bool outsideBad = false, clean = false, restricted = false, preferOutside = false, ventilate = false;
+  bool co2Falling = false, pmFalling = false;
   Topic primary = Topic::None;
   std::string active;
   Level level(Metric m) const { return levels[(int)m]; }

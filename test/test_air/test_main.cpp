@@ -463,6 +463,38 @@ static void test_optional_sensor() {
   f = {21, 45, 20, false, false};
   TEST_ASSERT_EQUAL(SfaStatus::Ready, sfa_status(true, 0, f));
 }
+static void test_falling_wording_is_steady() {
+  // A drop hovering around 150 ppm: the wording starts at 150 and holds until it's under 100
+  auto at = [](float now, const Advice *prev) {
+    History h;
+    for (int i = 0; i < 7; i++) h.push_for_preview(room(i == 6 ? now : 1400, 5));
+    return advise(room(now, 5), h, {}, true, true, true, true, prev);
+  };
+  auto a = at(1255, nullptr);
+  TEST_ASSERT_EQUAL_STRING("Open a window.", a.headline.c_str());
+  a = at(1245, &a);
+  TEST_ASSERT_EQUAL_STRING("CO₂ is falling.", a.headline.c_str());
+  a = at(1255, &a);
+  TEST_ASSERT_EQUAL_STRING("CO₂ is falling.", a.headline.c_str());
+  a = at(1305, &a);
+  TEST_ASSERT_EQUAL_STRING("Open a window.", a.headline.c_str());
+}
+static void test_window_already_open() {
+  History h;
+  const Outdoor clean{true, 26, 5}, bad{true, 168, 88};
+  auto open = [&](float co2, const Outdoor &o) {
+    return advise(room(co2, 5), h, o, true, true, true, true, nullptr, {}, false, true);
+  };
+  auto a = open(1700, clean);
+  TEST_ASSERT_EQUAL(Mood::Urgent, a.mood);
+  TEST_ASSERT_EQUAL_STRING("Keep the window open.", a.headline.c_str());
+  TEST_ASSERT_EQUAL_STRING("Outside is clean (AQI 26).", a.outdoor.c_str());
+  a = open(1200, clean);
+  TEST_ASSERT_EQUAL_STRING("Window open. CO₂ is high.", a.headline.c_str());
+  TEST_ASSERT_TRUE(a.outdoor.find("good time") == std::string::npos);
+  a = open(1700, bad);
+  TEST_ASSERT_EQUAL_STRING("Air out briefly.", a.headline.c_str());
+}
 static void test_night() {
   History h;
   for (int i = 0; i < 109; i++) h.push_for_preview(room(1100, 3));
@@ -478,6 +510,8 @@ int main(int, char **) {
   RUN_TEST(test_mixed_outdoor);
   RUN_TEST(test_independent_alerts);
   RUN_TEST(test_falling_and_gap);
+  RUN_TEST(test_falling_wording_is_steady);
+  RUN_TEST(test_window_already_open);
   RUN_TEST(test_night);
   RUN_TEST(test_optional_sensor);
   RUN_TEST(test_boundaries_and_recovery);

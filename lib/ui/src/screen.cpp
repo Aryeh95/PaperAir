@@ -479,7 +479,7 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   bool warning = d.fault || a.mood == Mood::NoSensor;
   int y = kHeadY;
   if (urgent)
-    c.fillRect(0, y - 40, kWidth, 49, grey(0));
+    c.fillRect(0, y - 40, kWidth, 54, grey(0));
   else if (act)
     c.fillRect(kMargin - 15, y - 32, 5, 34, grey(0));
   if (warning) {
@@ -488,7 +488,7 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   }
   const auto font = width(c, serif_head, a.headline) > max_w - 36 ? sans_strong : serif_head;
   text(c, font, a.headline, kMargin + (warning ? 36 : 0), y, urgent ? 15 : 0);
-  y += kSubStep + (urgent ? 5 : 0);
+  y += kSubStep + (urgent ? 9 : 0);
   auto sub = a.detail + (a.outdoor.empty() ? "" : " " + a.outdoor);
   auto body = wrap(c, sans_body, sub, max_w).size() > 2 ? sans_note : sans_body;
   if (wrap(c, body, sub, max_w).size() > 3) body = sans_small;
@@ -538,17 +538,20 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   c.fillRect(kSideX - 24, side_top + 6, 2, kBottom + 26 - side_top - 6, grey(12));
   for (int i = 0; i < 3; i++) side_plot(c, d, side[i], kSideX, side_top + i * side_h, kRight - kSideX, side_h - 14);
 
-  // Readings without a plot, in one line
-  std::string rest;
-  auto add = [&](const std::string &part) { rest += (rest.empty() ? "" : " · ") + part; };
+  // Readings without a plot, in one line: a quiet label, the value in bold, thin rules between
+  struct Part {
+    std::string label, value, unit;
+  };
+  std::vector<Part> parts;
   if (hcho_pending(d) && h.metric != Metric::HCHO && side[0] != Metric::HCHO && side[1] != Metric::HCHO &&
       side[2] != Metric::HCHO)
-    add(std::string(d.sfa == air::SfaStatus::Offline ? "SFA40 " : "HCHO ") + air::sfa_text(d.sfa));
+    parts.push_back({d.sfa == air::SfaStatus::Offline ? "SFA40" : "HCHO", "", air::sfa_text(d.sfa)});
   if (d.footer == 0) {
-    float t = d.now[Metric::Temp], rh = d.now[Metric::Humidity];
-    if (std::isfinite(t)) add(d.fahrenheit ? fmt("%.1f°F", t * 1.8 + 32) : fmt("%.1f°C", t));
-    if (std::isfinite(rh)) add(fmt("%.0f%% RH", rh));
-    if (std::isfinite(d.now[Metric::HCHO])) add(fmt("HCHO %.0f ppb", d.now[Metric::HCHO]));
+    const float t = d.now[Metric::Temp], rh = d.now[Metric::Humidity], hcho = d.now[Metric::HCHO];
+    if (std::isfinite(t))
+      parts.push_back({"Temp", fmt("%.1f", d.fahrenheit ? t * 1.8f + 32 : t), d.fahrenheit ? "°F" : "°C"});
+    if (std::isfinite(rh)) parts.push_back({"RH", fmt("%.0f", rh), "%"});
+    if (std::isfinite(hcho)) parts.push_back({"HCHO", fmt("%.0f", hcho), "ppb"});
   }
   if (d.footer == 1)
     for (Metric m : kPlotOrder) {
@@ -556,16 +559,37 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
           m == side[2])
         continue;
       const Item it = item(d, m);
-      add(std::string(it.label) + " " + it.value + (it.unit.empty() || it.value == "--" ? "" : " " + it.unit));
+      parts.push_back({it.label, it.value, it.value == "--" ? "" : it.unit});
     }
-  if (d.footer != 2 && d.indoor_aqi >= 0) add("Indoor AQI " + std::to_string(d.indoor_aqi));
-  if (width(c, sans_note, rest) > kRight - kMargin)
-    text(c, sans_small, rest, kMargin, kRestY, 5);
-  else
-    text(c, sans_note, rest, kMargin, kRestY, 5);
-  if (d.footer != 2 && width(c, sans_note, rest) < kRight - kMargin - 128)
-    text(c, sans_small, "Last " + std::to_string(d.span_hours) + " hours", kRight, kRestY, 6,
-         textdatum_t::baseline_right);
+  if (d.footer != 2 && d.indoor_aqi >= 0) parts.push_back({"Indoor AQI", std::to_string(d.indoor_aqi), ""});
+  const std::string span = "Last " + std::to_string(d.span_hours) + " hours";
+  // Draws the line, or only measures it. Returns its width.
+  auto footer = [&](const uint8_t *quiet, const uint8_t *bold, int gap, bool draw) {
+    int x = kMargin;
+    auto put = [&](const uint8_t *font, const std::string &s, int g) {
+      if (s.empty()) return;
+      if (draw) text(c, font, s, x, kRestY, g);
+      x += width(c, font, s);
+    };
+    for (size_t i = 0; i < parts.size(); i++) {
+      const Part &p = parts[i];
+      if (i) {
+        if (draw) c.fillRect(x + gap, kRestY - 15, 2, 18, grey(5));
+        x += 2 * gap + 2;
+      }
+      put(quiet, p.label, 5);
+      if (!p.value.empty()) x += 7;
+      put(bold, p.value, 2);
+      if (!p.unit.empty()) x += p.unit == "%" || p.unit[0] == '\xC2' ? 2 : 5;  // "%" and "°F" sit close
+      put(quiet, p.unit, 5);
+    }
+    return x - kMargin;
+  };
+  const int room = kRight - kMargin;
+  const bool fits = footer(sans_note, sans_strong, 16, false) <= room;
+  const int used = fits ? footer(sans_note, sans_strong, 16, true) : footer(sans_small, sans_note, 10, true);
+  if (d.footer != 2 && used + 16 + width(c, sans_small, span) <= room)
+    text(c, sans_small, span, kRight, kRestY, 6, textdatum_t::baseline_right);
 }
 
 void trend_block(M5Canvas &c, const ScreenData &d, int y, const char *title, const char *unit, Metric m, float lo,
