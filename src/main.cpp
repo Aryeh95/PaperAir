@@ -227,13 +227,13 @@ void setup() {
   setup_display();
 #endif
   store.begin("paperair");
-  // The data partition; formatted the first time (a few seconds, once)
-  history_fs = LittleFS.begin(true, "/littlefs", 4, "spiffs");
+  history_fs = mount_history();
   if (!history_fs) Serial.println("History: no file system, it won't survive a restart");
   sensors_begin(history_fs);
   settings_load();
   network_begin();
-  configTzTime(settings.time_zone.c_str(), "pool.ntp.org", "time.google.com");
+  setenv("TZ", settings.time_zone.c_str(), 1);
+  tzset();
 
   WebHooks hooks;
   hooks.data = screen_data;
@@ -249,7 +249,8 @@ void setup() {
   };
   hooks.settings_changed = [](bool wifi_changed, bool outdoor_changed) {
     settings_save();
-    configTzTime(settings.time_zone.c_str(), "pool.ntp.org", "time.google.com");
+    setenv("TZ", settings.time_zone.c_str(), 1);
+    tzset();
     network_changed(wifi_changed, outdoor_changed);
     ota_set_password(settings.web_password);
     mqtt_reconfigure();

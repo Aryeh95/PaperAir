@@ -1,6 +1,22 @@
 #include "history_store.h"
 #include <LittleFS.h>
+#include <esp_partition.h>
 #include "settings.h"
+
+bool mount_history() {
+  if (LittleFS.begin(false, "/littlefs", 4, "spiffs")) return true;
+  // Only format a factory-blank partition. A transient mount error must
+  // never erase the history or the SEN66 state on an existing device.
+  const auto *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, "spiffs");
+  if (!part) return false;
+  uint8_t buffer[512];
+  for (size_t offset = 0; offset < part->size; offset += sizeof buffer) {
+    if (esp_partition_read(part, offset, buffer, sizeof buffer) != ESP_OK) return false;
+    for (uint8_t byte : buffer)
+      if (byte != 0xff) return false;
+  }
+  return LittleFS.begin(true, "/littlefs", 4, "spiffs");
+}
 
 static bool history_restored = false;
 static unsigned long history_saved_ms = 0;

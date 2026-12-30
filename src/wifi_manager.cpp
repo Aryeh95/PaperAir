@@ -147,7 +147,12 @@ void keep_connected() {
   if (connected != was_connected) {
     Serial.println(connected ? "Wi-Fi connected, IP " + WiFi.localIP().toString() : String("Wi-Fi lost"));
     was_connected = connected;
-    if (!connected) wifi_lost_ms = millis();
+    if (!connected) {
+      wifi_lost_ms = millis();
+    } else {
+      // Start name resolution only once the station has an address.
+      configTzTime(settings.time_zone.c_str(), "pool.ntp.org", "time.google.com");
+    }
   }
   if (!connected) {
     if (!settings.have_wifi()) {
@@ -178,7 +183,9 @@ void keep_connected() {
     }
   }
   const unsigned long wait = (outdoor.ok && !failed ? config::kOutdoorUpdateMs : 60UL * 1000UL);
-  if (!outdoor_busy() && (!outdoor_tried || elapsed(outdoor_try_ms, wait))) {
+  // HTTPS certificate validation needs a real wall clock. Keep the rest
+  // of the monitor running normally while SNTP resolves its first server.
+  if (time(nullptr) > 1700000000 && !outdoor_busy() && (!outdoor_tried || elapsed(outdoor_try_ms, wait))) {
     outdoor_tried = true;
     outdoor_try_ms = millis();
     outdoor_start();

@@ -22,6 +22,13 @@ These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/s
 runs the same 800×480 drawing code and five grey levels as the device and models the
 4.26" panel's measured reflectances (`measured_426_custom.json`).
 
+## 2.4.1 startup fix
+
+The EE05 waits for a Wi-Fi address before starting clock sync and for a valid clock before
+automatic outdoor HTTPS requests. The firmware locks the network stack during DNS cache
+clears, including callbacks for pending time server lookups. A failed filesystem mount no
+longer triggers formatting unless the entire data partition is blank.
+
 ## What changed in 2.4
 
 Press **PAGE** for 24-hour trends, last night's report and a side-by-side PM2.5 comparison.
