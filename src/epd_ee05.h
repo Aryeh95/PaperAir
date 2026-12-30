@@ -33,7 +33,7 @@ constexpr uint8_t kPinBtnRefresh = 3;  // KEY2 (left top button)  -> Refresh (ho
 constexpr uint8_t kPinBtnPage    = 8;  // KEY3 (right top button) -> Next Page (Main <-> Trends)
 
 enum class RefreshMode {
-  Fast,   // Flashless (~0.9 s) custom-LUT 5-level greyscale update (revert -> B&W diff -> grayscale overlay)
+  Fast,   // Flashless (~0.9 s) custom-LUT 5-level greyscale update (B&W base, then grey overlay, changed pixels only)
   Clean,  // Factory black -> white clean + custom-LUT 5-level greyscale draw (clears ghosting)
 };
 

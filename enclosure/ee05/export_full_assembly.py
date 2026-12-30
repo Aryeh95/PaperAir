@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "hardware", "
 import build_enclosure as be
 import generate_pcb as pcb
 
-REF_DIR = os.environ.get("PAPERAIR_REF_DIR", r"C:\Users\Aryeh\Documents\ee05 sen66")
+REF_DIR = os.environ.get("PAPERAIR_REF_DIR", os.path.join(os.path.expanduser("~"), "Documents", "ee05 sen66"))
 SCREEN_STEP = os.path.join(REF_DIR, "SCREEN.step")
 SIM_PNG = os.path.normpath(os.path.join(HERE, "..", "..", "preview", "ee05", "fresh.png"))
 OUT_STEP = os.path.join(REF_DIR, "enclosure_design", "EE05_SEN66_SFA40_Full_Assembly.step")

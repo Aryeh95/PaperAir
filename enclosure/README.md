@@ -1,6 +1,8 @@
 # Enclosures
 
-For the Seeed XIAO ePaper Display Board EE05 with Seeed's 4.26" panel, see **[EE05 case](#ee05-case)**.
+For the Seeed XIAO ePaper Display Board EE05 with Seeed's 4.26" panel, use the
+**[15° desktop enclosure](ee05)**, made for the PaperAir sensor carrier. An earlier design that
+reuses Seeed's own frame is further down, under **[EE05 case](#ee05-case)**.
 
 Three ways to house the PaperDIY with the sensors:
 
