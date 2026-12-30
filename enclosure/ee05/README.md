@@ -32,6 +32,8 @@ Compact **119 × 84 mm** (Seeed-matched slim bezels) 15°-tilted, support-free 3
 
 ## Assembly notes
 
+![Inside the rear housing, seen from the front with its top edge at the bottom: the SFA40 and SEN66 with their retainers, their cables through the two baffle notches, and the carrier on the EE05](../../photos/inside.jpg)
+
 - Plug the SEN66 cable into the carrier before screwing the carrier down, then lay it in the wide notch in the baffle, right below the socket.
 - The SFA40's wires go through the narrower notch to the right of it.
 - Trim the SFA40 wires' solder joints flush on the carrier: the display ribbon runs underneath.

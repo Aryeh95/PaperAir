@@ -4,6 +4,8 @@ An air quality display for the living room, built on the **Seeed Studio XIAO ePa
 its 4.26" 800×480 e-paper panel, with its own [sensor board](hardware/ee05_sensor_board) and
 [3D-printed enclosure](enclosure/ee05).
 
+![PaperAir on a desk, showing "The air is fresh."](photos/front.jpg)
+
 Most air monitors show a wall of numbers. PaperAir says in plain words whether to do anything,
 shows the reading behind that advice large with its last 24 hours, plots three more readings
 beside it, and keeps the rest in a quiet line along the bottom. Which readings get a plot, and how
@@ -84,6 +86,10 @@ the pixels that changed. Once an hour, or when you press **REFRESH**, a full bla
 clears any ghosting.
 
 ### Enclosure
+
+| | |
+|---|---|
+| ![The back, with the vents and the sensor openings](photos/back.jpg) | ![Inside: the SFA40 and SEN66 above, the sensor carrier on the EE05 below](photos/inside.jpg) |
 
 ![The enclosure from the front and the back, and exploded to show the parts inside](enclosure/ee05/render.png)
 
@@ -238,6 +244,7 @@ python tools/make_fonts.py            # regenerate the fonts after changing a si
 | `src` | The device: the EE05 panel driver (`epd_ee05`), sensor drivers, Wi-Fi and outdoor air, buttons, and refresh scheduling. |
 | `preview` | Pictures of the screens (`preview/ee05/`) and the simulator that draws them (`preview/ee05_sim/`). |
 | `hardware` | The EE05 sensor carrier: KiCad files, and what JLCPCB needs to make it. |
+| `photos` | Photos of a finished PaperAir. |
 | `enclosure` | The printable cases and the scripts that make them. |
 | `diag` | Test programs, such as the grey-level test card. |
 
