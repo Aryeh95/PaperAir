@@ -308,8 +308,10 @@ def build_rear_housing():
     body = outer.cut(inner)
 
     # --- 4x Main M3 Screw Pillars (deep recessed Ø6.4 mm counterbores for 4x identical M3x20 SHCS) ---
+    # Set the pillar tips back 1.2 mm behind the split plane so the 15-deg slanted rim of the brass
+    # M3x5.7 inserts (up to ~0.62 mm proud) and any melted PETG lip never prevent the outer seam closing flush.
     split_cutter = (
-        cq.Workplane(front_plane(-FRONT_D))
+        cq.Workplane(front_plane(-FRONT_D - 1.2))
         .rect(OUTER_W + 40.0, OUTER_H + 40.0)
         .extrude(40.0)
     )
