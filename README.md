@@ -103,7 +103,7 @@ author may earn a commission at no extra cost to you. The other links earn nothi
 | 4.26" e-paper panel, 800×480 | 1 | [AliExpress †](https://s.click.aliexpress.com/e/_c3VUx4WU) · [Seeed](https://www.seeedstudio.com/4-26-Monochrome-SPI-ePaper-Display-p-6398.html) | Black and white, `GDEQ0426T82`, bare panel with a 24-pin cable |
 | Sensirion SEN66 | 1 | [Sensirion](https://sensirion.com/products/catalog/SEN66) | SEN66, not the SEN63C, SEN65 or SEN68 |
 | SEN66 cable | 1 | [AliExpress †](https://s.click.aliexpress.com/e/_c3MarWRm) | Choose GH 1.25 mm, 6-pin, 100 mm, connectors on both ends, **opposite** direction. The other direction swaps SDA and SCL |
-| SFA40 breakout (optional) | 1 | [AliExpress †](https://s.click.aliexpress.com/e/_c3fcLPo8) · [Sensirion](https://sensirion.com/products/catalog/SFA40) (sensor only) | The enclosure is shaped for this breakout, about 17 × 15 mm. Others may not fit |
+| SFA40 breakout (optional) | 1 | [AliExpress †](https://s.click.aliexpress.com/e/_c3fcLPo8) · [Sensirion](https://sensirion.com/products/catalog/SFA40) (sensor only) | Marked **SFA40 HCHO Sensor V2.0** on the back, about 17 × 15 mm, with four pads in a row: Vcc, Gnd, SDA, SCL (the same order as the carrier). The enclosure is shaped for it; others may not fit |
 | Sensor carrier PCB | 1 | [Make it from these files](hardware/ee05_sensor_board) | |
 | M3×5.7 heat-set inserts | 4 | [CNC Kitchen](https://cnckitchenus.store/products/heat-set-insert-m3-x-5-7-100-pieces) | Pack of 100 |
 | M2×3 heat-set inserts | 11 | [CNC Kitchen](https://cnckitchenus.store/products/heat-set-insert-m2-x-3-100-pieces) | Pack of 100 |
