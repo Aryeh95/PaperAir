@@ -68,6 +68,18 @@ void settings_load() {
   settings.mqtt_port = p.getInt("mq_port", MQTT_PORT);
   settings.mqtt_user = p.getString("mq_user", MQTT_USER);
   settings.mqtt_password = p.getString("mq_pass", MQTT_PASSWORD);
+  settings.sleep_start = p.getInt("sleep_start", settings.sleep_start);
+  settings.sleep_end = p.getInt("sleep_end", settings.sleep_end);
+  settings.footer = p.getInt("footer", settings.footer);
+  settings.profile = p.getInt("profile", settings.profile);
+  settings.trends[0] = p.getInt("trends0", settings.trends[0]);
+  settings.trends[1] = p.getInt("trends1", settings.trends[1]);
+  settings.trends[2] = p.getInt("trends2", settings.trends[2]);
+  settings.targets.co2 = p.getFloat("limit_co2", settings.targets.co2);
+  settings.targets.pm = p.getFloat("limit_pm", settings.targets.pm);
+  settings.targets.voc = p.getFloat("limit_voc", settings.targets.voc);
+  settings.targets.nox = p.getFloat("limit_nox", settings.targets.nox);
+  settings.targets.hcho = p.getFloat("limit_hcho", settings.targets.hcho);
   p.end();
 }
 
@@ -103,5 +115,17 @@ void settings_save() {
   p.putInt("mq_port", settings.mqtt_port);
   p.putString("mq_user", settings.mqtt_user);
   p.putString("mq_pass", settings.mqtt_password);
+  p.putInt("sleep_start", settings.sleep_start);
+  p.putInt("sleep_end", settings.sleep_end);
+  p.putInt("footer", settings.footer);
+  p.putInt("profile", settings.profile);
+  p.putInt("trends0", settings.trends[0]);
+  p.putInt("trends1", settings.trends[1]);
+  p.putInt("trends2", settings.trends[2]);
+  p.putFloat("limit_co2", settings.targets.co2);
+  p.putFloat("limit_pm", settings.targets.pm);
+  p.putFloat("limit_voc", settings.targets.voc);
+  p.putFloat("limit_nox", settings.targets.nox);
+  p.putFloat("limit_hcho", settings.targets.hcho);
   p.end();
 }

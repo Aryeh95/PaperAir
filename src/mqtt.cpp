@@ -15,7 +15,11 @@ namespace {
 MqttHooks hooks;
 esp_mqtt_client_handle_t client = nullptr;
 String uid, base, avail_topic, state_topic, cmd_topic;
-String running_key;                      // the broker settings the client was started with
+String input_topics[3];
+std::atomic<uint32_t> input_ms[3]{};
+std::atomic<int> probe_id{-1};
+std::atomic<int> selected{-1};
+String running_key;  // the broker settings the client was started with
 bool running_fahrenheit = true;
 std::atomic<bool> connected{false};
 std::atomic<bool> need_announce{false};  // send the discovery configs (after connecting, or Home Assistant restarting)
@@ -28,7 +32,8 @@ constexpr const char *kDiscovery = "homeassistant";
 constexpr unsigned long kStateEveryMs = 30UL * 1000UL;
 
 String broker_key() {
-  return settings.mqtt_host + ":" + String(settings.mqtt_port) + "|" + settings.mqtt_user + "|" + settings.mqtt_password;
+  return settings.mqtt_host + ":" + String(settings.mqtt_port) + "|" + settings.mqtt_user + "|" +
+         settings.mqtt_password;
 }
 
 bool enabled() { return settings.mqtt_host.length() > 0; }
@@ -38,6 +43,7 @@ void on_event(void *, esp_event_base_t, int32_t id, void *data) {
   switch (id) {
     case MQTT_EVENT_CONNECTED:
       connected = true;
+      for (auto &topic : input_topics) esp_mqtt_client_subscribe(client, topic.c_str(), 1);
       esp_mqtt_client_subscribe(client, cmd_topic.c_str(), 1);
       esp_mqtt_client_subscribe(client, (String(kDiscovery) + "/status").c_str(), 1);
       need_announce = true;
@@ -46,21 +52,33 @@ void on_event(void *, esp_event_base_t, int32_t id, void *data) {
     case MQTT_EVENT_DISCONNECTED:
       if (connected) Serial.println("MQTT: disconnected, retrying");
       connected = false;
+      for (auto &t : input_ms) t = 0;
       break;
     case MQTT_EVENT_DATA: {
       const String topic(e->topic, e->topic_len), msg(e->data, e->data_len);
+      for (int i = 0; i < 3; i++)
+        if (topic == input_topics[i]) input_ms[i] = (msg == "ON" || msg == "OPEN" || msg == "1") ? millis() : 0;
       if (topic == String(kDiscovery) + "/status") {
-        if (msg == "online") need_announce = true;   // Home Assistant restarted: tell it about us again
+        if (msg == "online") need_announce = true;  // Home Assistant restarted: tell it about us again
       } else if (topic == cmd_topic) {
-        if (msg == "refresh") pending_cmd = 1;
-        else if (msg == "page") pending_cmd = 2;
-        else if (msg == "restart") pending_cmd = 3;
+        for (int i = 0; i < 4; i++)
+          if (msg == ui::page_name((ui::Page)i)) selected = i;
+        if (msg == "refresh")
+          pending_cmd = 1;
+        else if (msg == "page")
+          pending_cmd = 2;
+        else if (msg == "restart")
+          pending_cmd = 3;
       }
       break;
     }
+    case MQTT_EVENT_PUBLISHED:
+      if (e->msg_id == probe_id) probe_id = 0;
+      break;
     case MQTT_EVENT_ERROR:
       if (e->error_handle && e->error_handle->connect_return_code)
-        Serial.printf("MQTT: broker refused the connection (code %d): check the login\n", (int) e->error_handle->connect_return_code);
+        Serial.printf("MQTT: broker refused the connection (code %d): check the login\n",
+                      (int)e->error_handle->connect_return_code);
       break;
     default:
       break;
@@ -74,14 +92,17 @@ void stop() {
   esp_mqtt_client_destroy(client);
   client = nullptr;
   connected = false;
+  for (auto &t : input_ms) t = 0;
 }
 
 void start() {
   static String host, client_id, user, pass;  // the client keeps pointers to these
   start_try_ms = millis();
   host = settings.mqtt_host;
-  if (host.startsWith("mqtt://")) host = host.substring(7);
-  else if (host.startsWith("tcp://")) host = host.substring(6);
+  if (host.startsWith("mqtt://"))
+    host = host.substring(7);
+  else if (host.startsWith("tcp://"))
+    host = host.substring(6);
   int slash = host.indexOf('/');
   if (slash >= 0) host = host.substring(0, slash);
   int port = settings.mqtt_port;
@@ -148,15 +169,15 @@ void announce_one(const char *component, const char *key, JsonDocument &doc) {
   publish(String(kDiscovery) + "/" + component + "/" + uid + "/" + key + "/config", out, true);
 }
 
-void announce_sensor(const char *key, const char *name, const char *unit, const char *device_class, const char *icon = nullptr,
-                     const char *category = nullptr, bool numeric = true) {
+void announce_sensor(const char *key, const char *name, const char *unit, const char *device_class,
+                     const char *icon = nullptr, const char *category = nullptr, bool numeric = true) {
   JsonDocument doc;
   doc["name"] = name;
   doc["stat_t"] = state_topic;
   doc["val_tpl"] = String("{{ value_json.") + key + " }}";
   if (unit) doc["unit_of_meas"] = unit;
   if (device_class) doc["dev_cla"] = device_class;
-  if (numeric) doc["stat_cla"] = "measurement";   // long-term statistics in Home Assistant
+  if (numeric) doc["stat_cla"] = "measurement";  // long-term statistics in Home Assistant
   if (icon) doc["ic"] = icon;
   if (category) doc["ent_cat"] = category;
   announce_one("sensor", key, doc);
@@ -185,8 +206,14 @@ void announce(const ui::ScreenData &d) {
   announce_sensor("pm10", "PM10", "µg/m³", "pm10");
   announce_sensor("voc", "VOC index", nullptr, nullptr, "mdi:molecule");
   announce_sensor("nox", "NOx index", nullptr, nullptr, "mdi:smoke");
-  if (d.hcho_fitted) announce_sensor("hcho", "Formaldehyde", "ppb", nullptr, "mdi:flask-outline");
-  else remove("sensor", "hcho");
+  if (d.hcho_fitted)
+    announce_sensor("hcho", "Formaldehyde", "ppb", nullptr, "mdi:flask-outline");
+  else
+    remove("sensor", "hcho");
+  if (d.hcho_fitted)
+    announce_sensor("sfa40_status", "SFA40 status", nullptr, nullptr, nullptr, "diagnostic", false);
+  else
+    remove("sensor", "sfa40_status");
   announced_hcho = d.hcho_fitted;
   announce_sensor("temp", "Temperature", d.fahrenheit ? "°F" : "°C", "temperature");
   announce_sensor("humidity", "Humidity", "%", "humidity");
@@ -195,7 +222,7 @@ void announce(const ui::ScreenData &d) {
   announce_sensor("outdoor_pm25", "Outdoor PM2.5", "µg/m³", "pm25");
   announce_sensor("advice", "Advice", nullptr, nullptr, "mdi:message-text-outline", nullptr, false);
   {
-    JsonDocument doc;   // how the air is, as a fixed set of words, for automations
+    JsonDocument doc;  // how the air is, as a fixed set of words, for automations
     doc["name"] = "Air status";
     doc["stat_t"] = state_topic;
     doc["val_tpl"] = "{{ value_json.status }}";
@@ -207,6 +234,30 @@ void announce(const ui::ScreenData &d) {
   }
   announce_sensor("sensor_fault", "Sensor fault", nullptr, nullptr, "mdi:alert-circle-outline", "diagnostic", false);
   announce_sensor("rssi", "Wi-Fi signal", "dBm", "signal_strength", nullptr, "diagnostic");
+  announce_sensor("co2_change", "CO2 change in 30 min", "ppm", nullptr);
+  announce_sensor("pm25_change", "PM2.5 change in 30 min", "µg/m³", nullptr);
+  announce_sensor("outdoor_age", "Outdoor data age", "min", nullptr);
+  announce_sensor("alerts", "Active alerts", nullptr, nullptr, nullptr, nullptr, false);
+  for (const char *key : {"co2", "pm25", "voc", "nox", "hcho"}) {
+    String name = String(key) + " above target", id = String(key) + "_minutes";
+    announce_sensor(id.c_str(), name.c_str(), "min", nullptr);
+  }
+  for (const char *key : {"ventilate", "prefer_outside"}) {
+    JsonDocument doc;
+    doc["name"] = String(key) == "ventilate" ? "Ventilation recommended" : "Outdoor particles lower and AQI acceptable";
+    doc["stat_t"] = state_topic;
+    doc["val_tpl"] = String("{{ value_json.") + key + " }}";
+    announce_one("binary_sensor", key, doc);
+  }
+  {
+    JsonDocument doc;
+    doc["name"] = "Display page";
+    doc["cmd_t"] = cmd_topic;
+    doc["stat_t"] = state_topic;
+    doc["val_tpl"] = "{{ value_json.page }}";
+    for (int i = 0; i < 4; i++) doc["options"].add(ui::page_name((ui::Page)i));
+    announce_one("select", "display_page", doc);
+  }
   announce_button("refresh", "Refresh screen", "refresh", nullptr, "mdi:refresh");
   announce_button("page", "Switch page", "page", nullptr, "mdi:swap-horizontal");
   announce_button("restart", "Restart", "restart", "restart", nullptr, "config");
@@ -215,8 +266,10 @@ void announce(const ui::ScreenData &d) {
 }
 
 void set_number(JsonDocument &doc, const char *key, float v, int decimals) {
-  if (std::isnan(v)) doc[key] = nullptr;
-  else doc[key] = std::round(v * std::pow(10.0f, decimals)) / std::pow(10.0f, decimals);
+  if (std::isnan(v))
+    doc[key] = nullptr;
+  else
+    doc[key] = std::round(v * std::pow(10.0f, decimals)) / std::pow(10.0f, decimals);
 }
 
 void send_state(const ui::ScreenData &d) {
@@ -225,11 +278,13 @@ void send_state(const ui::ScreenData &d) {
   JsonDocument doc;
   for (int m = 0; m < air::kMetrics; m++) {
     float v = d.now.v[m];
-    if (m == (int) air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
-    set_number(doc, kKeys[m], v, m == (int) air::Metric::Temp || (m >= 1 && m <= 3) ? 1 : 0);
+    if (m == (int)air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
+    set_number(doc, kKeys[m], v, m == (int)air::Metric::Temp || (m >= 1 && m <= 3) ? 1 : 0);
   }
-  if (d.indoor_aqi >= 0) doc["indoor_aqi"] = d.indoor_aqi;
-  else doc["indoor_aqi"] = nullptr;
+  if (d.indoor_aqi >= 0)
+    doc["indoor_aqi"] = d.indoor_aqi;
+  else
+    doc["indoor_aqi"] = nullptr;
   if (d.outdoor.ok) {
     doc["outdoor_aqi"] = d.outdoor.aqi;
     set_number(doc, "outdoor_pm25", d.outdoor.pm25, 1);
@@ -237,9 +292,36 @@ void send_state(const ui::ScreenData &d) {
     doc["outdoor_aqi"] = nullptr;
     doc["outdoor_pm25"] = nullptr;
   }
+  const auto &a = d.advice.assessment;
+  doc["page"] = ui::page_name(d.page);
+  doc["alerts"] = a.active.empty() ? (a.outsideBad ? "Outdoor AQI" : "none") : a.active.c_str();
+  doc["ventilate"] = a.ventilate ? "ON" : "OFF";
+  if (d.outdoor.ok) {
+    doc["outdoor_age"] = d.outdoor_minutes;
+    if (std::isfinite(d.outdoor.pm25) && std::isfinite(d.now[air::Metric::PM25]))
+      doc["prefer_outside"] = a.preferOutside ? "ON" : "OFF";
+    else
+      doc["prefer_outside"] = nullptr;
+  } else {
+    doc["outdoor_age"] = nullptr;
+    doc["prefer_outside"] = nullptr;
+  }
+  for (auto m : {air::Metric::CO2, air::Metric::PM25, air::Metric::VOC, air::Metric::NOx, air::Metric::HCHO}) {
+    String key = String(kKeys[(int)m]) + "_minutes";
+    if (std::isfinite(d.now[m]))
+      doc[key] = d.history->minutes_above(m, d.targets.limit(m));
+    else
+      doc[key] = nullptr;
+  }
+  for (auto m : {air::Metric::CO2, air::Metric::PM25}) {
+    auto t = air::trend(*d.history, m);
+    set_number(doc, m == air::Metric::CO2 ? "co2_change" : "pm25_change",
+               t.minutes == 30 && std::isfinite(d.now[m]) ? t.delta : NAN, 1);
+  }
   doc["advice"] = d.advice.headline;
-  const int mood = (int) d.advice.mood;
+  const int mood = (int)d.advice.mood;
   doc["status"] = mood >= 0 && mood < 6 ? kMood[mood] : "starting";
+  if (d.hcho_fitted) doc["sfa40_status"] = air::sfa_text(d.sfa);
   doc["sensor_fault"] = hooks.sensor_fault ? hooks.sensor_fault() : "none";
   doc["rssi"] = WiFi.RSSI();
   String out;
@@ -252,20 +334,24 @@ void send_state(const ui::ScreenData &d) {
 void mqtt_begin(const MqttHooks &h) {
   hooks = h;
   char id[16];
-  snprintf(id, sizeof id, "%06llx", (unsigned long long) (ESP.getEfuseMac() >> 24) & 0xffffffULL);
+  snprintf(id, sizeof id, "%06llx", (unsigned long long)(ESP.getEfuseMac() >> 24) & 0xffffffULL);
   uid = String("paperair_") + id;
   base = String("paperair/") + id;
   avail_topic = base + "/status";
   state_topic = base + "/state";
+  input_topics[0] = base + "/input/window";
+  input_topics[1] = base + "/input/purifier";
+  input_topics[2] = base + "/input/hvac";
   cmd_topic = base + "/cmd";
 }
 
 void mqtt_reconfigure() {
   start_try_ms = 0;
-  if (client && (broker_key() != running_key || !enabled())) stop();   // started again by mqtt_loop()
+  if (client && (broker_key() != running_key || !enabled()))
+    stop();  // started again by mqtt_loop()
   else if (client && settings.fahrenheit != running_fahrenheit) {
     running_fahrenheit = settings.fahrenheit;
-    need_announce = true;   // the temperature's unit changed
+    need_announce = true;  // the temperature's unit changed
   }
 }
 
@@ -275,9 +361,18 @@ void mqtt_loop() {
     if (WiFi.status() == WL_CONNECTED && (start_try_ms == 0 || millis() - start_try_ms >= 10000UL)) start();
     return;
   }
+  int p = selected.exchange(-1);
+  if (p >= 0 && hooks.select_page) {
+    hooks.select_page((ui::Page)p);
+    state_ms = millis() - kStateEveryMs;
+  }
   switch (pending_cmd.exchange(0)) {
-    case 1: hooks.refresh(); break;
-    case 2: hooks.toggle_page(); break;
+    case 1:
+      hooks.refresh();
+      break;
+    case 2:
+      hooks.toggle_page();
+      break;
     case 3:
       Serial.println("MQTT: restart requested");
       if (hooks.before_restart) hooks.before_restart();
@@ -285,7 +380,8 @@ void mqtt_loop() {
       delay(300);
       ESP.restart();
       break;
-    default: break;
+    default:
+      break;
   }
   if (!connected) return;
   const bool announce_now = need_announce.exchange(false);
@@ -300,4 +396,22 @@ String mqtt_status() {
   if (!enabled()) return "off";
   if (connected) return "connected to " + settings.mqtt_host;
   return "connecting to " + settings.mqtt_host;
+}
+
+bool mqtt_input(int index) {
+  uint32_t t = input_ms[index].load();
+  if (t && millis() - t >= 300000UL) {
+    input_ms[index].compare_exchange_strong(t, 0);
+    return false;
+  }
+  return connected && t;
+}
+
+void mqtt_probe() {
+  probe_id = connected && client ? esp_mqtt_client_publish(client, (base + "/check").c_str(), "ping", 4, 1, 0) : -1;
+}
+String mqtt_probe_status() {
+  if (!enabled()) return "Set a broker address first.";
+  if (probe_id < 0 || !connected) return "Disconnected. Check broker, port and credentials.";
+  return probe_id == 0 ? "Broker acknowledged the test message." : "Checking";
 }

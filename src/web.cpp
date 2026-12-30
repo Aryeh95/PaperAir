@@ -19,16 +19,19 @@
 #include "mqtt.h"
 #include "settings.h"
 #include "version.h"
-#include "web_page.h"
+#include "web_assets.h"
+#include "history_store.h"
+#include "outdoor.h"
 
 namespace {
 
-constexpr const char *kMetricKeys[air::kMetrics] = {"co2", "pm1", "pm25", "pm10", "voc", "nox", "hcho", "temp", "humidity"};
+constexpr const char *kMetricKeys[air::kMetrics] = {"co2", "pm1",  "pm25", "pm10",    "voc",
+                                                    "nox", "hcho", "temp", "humidity"};
 
 WebServer server(80);
 WebHooks hooks;
-String session;  // the cookie value of the one signed-in session; empty = nobody signed in
-bool upload_ok = false;   // the firmware upload in progress came from a signed-in browser
+String session;          // the cookie value of the one signed-in session; empty = nobody signed in
+bool upload_ok = false;  // the firmware upload in progress came from a signed-in browser
 
 bool password_set() { return settings.web_password.length() > 0; }
 
@@ -66,27 +69,31 @@ bool require_login(bool page) {
 // On the setup hotspot the settings page is open (the hotspot has its own password)
 bool in_setup() { return hooks.in_setup && hooks.in_setup(); }
 
-bool on_hotspot() {
-  return in_setup() && server.client().localIP() == WiFi.softAPIP();
-}
+bool on_hotspot() { return in_setup() && server.client().localIP() == WiFi.softAPIP(); }
 
 bool settings_allowed() { return on_hotspot() || require_login(true); }
 
 String ago(unsigned long ms) {
   const unsigned long s = ms / 1000;
   char buf[32];
-  if (s < 60) snprintf(buf, sizeof buf, "%lu s ago", s);
-  else if (s < 3600) snprintf(buf, sizeof buf, "%lu min ago", s / 60);
-  else snprintf(buf, sizeof buf, "%lu h %lu min ago", s / 3600, (s % 3600) / 60);
+  if (s < 60)
+    snprintf(buf, sizeof buf, "%lu s ago", s);
+  else if (s < 3600)
+    snprintf(buf, sizeof buf, "%lu min ago", s / 60);
+  else
+    snprintf(buf, sizeof buf, "%lu h %lu min ago", s / 3600, (s % 3600) / 60);
   return buf;
 }
 
 String uptime() {
   const unsigned long s = millis() / 1000;
   char buf[40];
-  if (s < 3600) snprintf(buf, sizeof buf, "%lu min", s / 60);
-  else if (s < 86400) snprintf(buf, sizeof buf, "%lu h %lu min", s / 3600, (s % 3600) / 60);
-  else snprintf(buf, sizeof buf, "%lu d %lu h", s / 86400, (s % 86400) / 3600);
+  if (s < 3600)
+    snprintf(buf, sizeof buf, "%lu min", s / 60);
+  else if (s < 86400)
+    snprintf(buf, sizeof buf, "%lu h %lu min", s / 3600, (s % 3600) / 60);
+  else
+    snprintf(buf, sizeof buf, "%lu d %lu h", s / 86400, (s % 86400) / 3600);
   return buf;
 }
 
@@ -95,23 +102,36 @@ String html_escape(const String &s) {
   o.reserve(s.length() + 8);
   for (const char c : s) {
     switch (c) {
-      case '&': o += "&amp;"; break;
-      case '<': o += "&lt;"; break;
-      case '>': o += "&gt;"; break;
-      case '"': o += "&quot;"; break;
-      case '\'': o += "&#39;"; break;
-      default: o += c;
+      case '&':
+        o += "&amp;";
+        break;
+      case '<':
+        o += "&lt;";
+        break;
+      case '>':
+        o += "&gt;";
+        break;
+      case '"':
+        o += "&quot;";
+        break;
+      case '\'':
+        o += "&#39;";
+        break;
+      default:
+        o += c;
     }
   }
   return o;
 }
 
 void set_number(JsonObject o, const char *key, float v, int decimals) {
-  if (std::isnan(v)) o[key] = nullptr;
-  else o[key] = std::round(v * std::pow(10.0f, decimals)) / std::pow(10.0f, decimals);
+  if (std::isnan(v))
+    o[key] = nullptr;
+  else
+    o[key] = std::round(v * std::pow(10.0f, decimals)) / std::pow(10.0f, decimals);
 }
 
-int decimals_for(int m) { return m == (int) air::Metric::Temp || (m >= 1 && m <= 3) ? 1 : 0; }
+int decimals_for(int m) { return m == (int)air::Metric::Temp || (m >= 1 && m <= 3) ? 1 : 0; }
 
 void handle_now() {
   if (!require_login(false)) return;
@@ -120,7 +140,7 @@ void handle_now() {
   JsonObject r = doc["readings"].to<JsonObject>();
   for (int m = 0; m < air::kMetrics; m++) {
     float v = d.now.v[m];
-    if (m == (int) air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
+    if (m == (int)air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
     set_number(r, kMetricKeys[m], v, decimals_for(m));
   }
   doc["fahrenheit"] = d.fahrenheit;
@@ -130,28 +150,33 @@ void handle_now() {
   a["headline"] = d.advice.headline;
   a["detail"] = d.advice.detail;
   a["outdoor"] = d.advice.outdoor;
-  a["mood"] = (int) d.advice.mood;
+  a["alerts"] = d.advice.assessment.active;
+  a["ventilate"] = d.advice.assessment.ventilate;
+  a["mood"] = (int)d.advice.mood;
   JsonObject o = doc["outdoor"].to<JsonObject>();
   o["ok"] = d.outdoor.ok;
   if (d.outdoor.ok) {
+    o["dominant"] = d.outdoor.dominant;
+    o["estimated"] = d.outdoor.estimated;
     o["aqi"] = d.outdoor.aqi;
     o["category"] = air::aqi_word(d.outdoor.aqi);
     set_number(o, "pm25", d.outdoor.pm25, 1);
     o["age"] = ago(hooks.outdoor_age_ms());
-    o["source"] = d.outdoor.source.empty() ? (settings.purpleair_key.length() ? "PurpleAir" : "AirNow") : d.outdoor.source.c_str();
+    o["source"] = d.outdoor.source.empty() ? (settings.purpleair_key.length() ? "PurpleAir" : "AirNow")
+                                           : d.outdoor.source.c_str();
   }
   JsonObject lim = doc["limits"].to<JsonObject>();
   using namespace air::limits;
   lim["co2"]["watch"] = kCo2Watch;
-  lim["co2"]["act"] = kCo2Act;
+  lim["co2"]["act"] = d.targets.co2;
   lim["pm25"]["watch"] = kPm25Watch;
-  lim["pm25"]["act"] = kPm25Act;
+  lim["pm25"]["act"] = d.targets.pm;
   lim["hcho"]["watch"] = kHchoWatch;
-  lim["hcho"]["act"] = kHchoAct;
+  lim["hcho"]["act"] = d.targets.hcho;
   lim["voc"]["watch"] = kVocWatch;
-  lim["voc"]["act"] = kVocAct;
+  lim["voc"]["act"] = d.targets.voc;
   lim["nox"]["watch"] = kNoxWatch;
-  lim["nox"]["act"] = kNoxAct;
+  lim["nox"]["act"] = d.targets.nox;
   lim["humidity"]["low"] = kHumidityLow;
   lim["humidity"]["high"] = kHumidityHigh;
   doc["time_valid"] = d.time_valid;
@@ -162,6 +187,15 @@ void handle_now() {
   } else {
     doc["time"] = "Clock not set yet";
   }
+  auto current = doc["current_bin"].to<JsonObject>();
+  for (int m = 0; m < air::kMetrics; m++) {
+    float v = d.history->at((air::Metric)m, 0);
+    if (m == (int)air::Metric::Temp && d.fahrenheit) v = v * 1.8f + 32;
+    set_number(current, kMetricKeys[m], v, decimals_for(m));
+    doc["levels"][kMetricKeys[m]] = (int)d.advice.assessment.level((air::Metric)m);
+  }
+  if (!d.co2_alerts) doc["levels"]["co2"] = -1;
+  if (!d.voc_alerts) doc["levels"]["voc"] = -1;
   doc["history_version"] = d.history ? d.history->version() : 0;
   doc["setup_mode"] = in_setup();
   JsonObject dev = doc["device"].to<JsonObject>();
@@ -176,15 +210,28 @@ void handle_now() {
     // Why it last started: worth knowing when the history resets or the screen restarts
     const char *why = "unknown";
     switch (esp_reset_reason()) {
-      case ESP_RST_POWERON: why = "power on"; break;
-      case ESP_RST_SW: why = "restart (update or button)"; break;
-      case ESP_RST_PANIC: why = "crash"; break;
+      case ESP_RST_POWERON:
+        why = "power on";
+        break;
+      case ESP_RST_SW:
+        why = "restart (update or button)";
+        break;
+      case ESP_RST_PANIC:
+        why = "crash";
+        break;
       case ESP_RST_INT_WDT:
       case ESP_RST_TASK_WDT:
-      case ESP_RST_WDT: why = "watchdog (it hung)"; break;
-      case ESP_RST_BROWNOUT: why = "power dip (brownout)"; break;
-      case ESP_RST_DEEPSLEEP: why = "wake from sleep"; break;
-      default: break;
+      case ESP_RST_WDT:
+        why = "watchdog (it hung)";
+        break;
+      case ESP_RST_BROWNOUT:
+        why = "power dip (brownout)";
+        break;
+      case ESP_RST_DEEPSLEEP:
+        why = "wake from sleep";
+        break;
+      default:
+        break;
     }
     dev["reset"] = why;
   }
@@ -194,8 +241,8 @@ void handle_now() {
   dev["build"] = kBuild;
   dev["pending"] = ota_pending();
   dev["sen66"] = hooks.sen66_status ? hooks.sen66_status() : String("unknown");
-  dev["sfa40"] = d.hcho_fitted ? "found" : "not fitted";
-  dev["page"] = d.page == ui::Page::Main ? "main" : "trends";
+  dev["sfa40"] = air::sfa_text(d.sfa);
+  dev["page"] = ui::page_name(d.page);
   String out;
   serializeJson(doc, out);
   server.sendHeader("Cache-Control", "no-store");
@@ -204,6 +251,42 @@ void handle_now() {
 }
 
 // The history is 288 points x 9 metrics; sent in pieces rather than built as one string
+void handle_archive() {
+  if (!require_login(false)) return;
+  int interval = server.arg("interval").toInt();
+  if (!archive_slots(interval)) {
+    server.send(400, "text/plain", "Invalid interval");
+    return;
+  }
+  const uint32_t end = time(nullptr);
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", "");
+  static String chunk;
+  chunk.reserve(3072);
+  chunk = String("{\"interval_s\":") + interval + ",\"end\":" + String(end - end % interval) + ",\"rows\":[";
+  static bool first;
+  first = true;
+  read_archive(interval, end, [](const air::Readings &r) {
+    chunk += first ? "[" : ",[";
+    first = false;
+    for (int i = 0; i < air::kMetrics; i++) {
+      if (i) chunk += ',';
+      float v = r.v[i];
+      if (i == (int)air::Metric::Temp && settings.fahrenheit) v = v * 1.8f + 32;
+      chunk += std::isfinite(v) ? String(v, decimals_for(i)) : String("null");
+    }
+    chunk += "]";
+    if (chunk.length() > 2800) {
+      server.sendContent(chunk);
+      chunk = "";
+    }
+  });
+  chunk += "]}";
+  server.sendContent(chunk);
+  server.sendContent("");
+}
+
 void handle_history() {
   if (!require_login(false)) return;
   const ui::ScreenData d = hooks.data();
@@ -213,15 +296,18 @@ void handle_history() {
   server.send(200, "application/json", "");
   String s;
   s.reserve(4096);
-  s += "{\"interval_s\":300,\"slots\":" + String(air::History::kSlots) + ",\"version\":" + String(h ? h->version() : 0) + ",\"metrics\":{";
+  s += "{\"interval_s\":300,\"slots\":" + String(air::History::kSlots) +
+       ",\"version\":" + String(h ? h->version() : 0) + ",\"metrics\":{";
   const int n = h ? std::min(h->size(), air::History::kSlots) : 0;
   for (int m = 0; m < air::kMetrics; m++) {
     s += (m ? ",\"" : "\"") + String(kMetricKeys[m]) + "\":[";
     for (int age = n - 1; age >= 0; age--) {  // oldest first
-      float v = h->at((air::Metric) m, age);
-      if (m == (int) air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
-      if (std::isnan(v)) s += "null";
-      else s += String(v, decimals_for(m));
+      float v = h->at((air::Metric)m, age);
+      if (m == (int)air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
+      if (std::isnan(v))
+        s += "null";
+      else
+        s += String(v, decimals_for(m));
       if (age) s += ',';
       if (s.length() > 3500) {
         server.sendContent(s);
@@ -249,8 +335,8 @@ void handle_csv() {
   for (int age = n - 1; age >= 0; age--) {
     s += String(age * 5);
     for (int m = 0; m < air::kMetrics; m++) {
-      float v = h->at((air::Metric) m, age);
-      if (m == (int) air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
+      float v = h->at((air::Metric)m, age);
+      if (m == (int)air::Metric::Temp && d.fahrenheit && !std::isnan(v)) v = v * 9 / 5 + 32;
       s += ',';
       if (!std::isnan(v)) s += String(v, 1);
     }
@@ -273,8 +359,8 @@ void handle_login_page(const char *err = "") {
 void handle_login_post() {
   if (!password_set() || server.arg("password") == settings.web_password) {
     char buf[33];
-    snprintf(buf, sizeof buf, "%08lx%08lx%08lx%08lx", (unsigned long) esp_random(), (unsigned long) esp_random(),
-             (unsigned long) esp_random(), (unsigned long) esp_random());
+    snprintf(buf, sizeof buf, "%08lx%08lx%08lx%08lx", (unsigned long)esp_random(), (unsigned long)esp_random(),
+             (unsigned long)esp_random(), (unsigned long)esp_random());
     session = buf;
     server.sendHeader("Set-Cookie", "sid=" + session + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000");
     server.sendHeader("Location", "/");
@@ -290,10 +376,24 @@ void handle_settings_page() {
   String page = FPSTR(kSettingsPage);
   const bool hotspot = on_hotspot();
   page.replace("%BACK%", hotspot ? "/settings" : "/");
-  page.replace("%SETUP%", hotspot ? "<div class=\"card notice\"><b>Setup mode.</b> Enter your Wi-Fi below and save. PaperAir joins the "
-                                    "network, the screen shows when it's connected, and from then on the page is at "
-                                    "<b>http://paperair.local/</b> on that network.</div>"
-                                  : "");
+  page.replace(
+      "%SETUP%",
+      hotspot ? "<div class=\"card notice\"><b>Setup mode.</b> Enter your Wi-Fi below and save. PaperAir joins the "
+                "network, the screen shows when it's connected, and from then on the page is at "
+                "<b>http://paperair.local/</b> on that network.</div>"
+              : "");
+  page.replace("%PROFILE%", String((int)settings.profile));
+  page.replace("%FOOTER%", String((int)settings.footer));
+  page.replace("%SLEEP_START%", String((int)settings.sleep_start));
+  page.replace("%SLEEP_END%", String((int)settings.sleep_end));
+  page.replace("%CO2%", String((int)settings.targets.co2));
+  page.replace("%PM%", String((int)settings.targets.pm));
+  page.replace("%VOC%", String((int)settings.targets.voc));
+  page.replace("%NOX%", String((int)settings.targets.nox));
+  page.replace("%HCHO%", String((int)settings.targets.hcho));
+  page.replace("%TREND0%", String((int)settings.trends[0]));
+  page.replace("%TREND1%", String((int)settings.trends[1]));
+  page.replace("%TREND2%", String((int)settings.trends[2]));
   page.replace("%SSID%", html_escape(settings.ssid));
   page.replace("%PASS_PH%", settings.wifi_password.length() ? "(unchanged)" : "");
   page.replace("%ROAM_SEL%", settings.roam ? "checked" : "");
@@ -330,8 +430,15 @@ void handle_settings_page() {
   page.replace("%WEB_PH%", password_set() ? "(unchanged)" : "none set, the page is open to the network");
   page.replace("%VER%", kVersion);
   page.replace("%BUILD%", kBuild);
-  page.replace("%PENDING%", ota_pending() ? "<span class=\"watch\">Not confirmed yet: if it fails before it has run for a while, the previous firmware comes back by itself.</span>" : "");
-  page.replace("%ROLLBACK%", ota_can_roll_back() ? "<button type=\"button\" class=\"btn\" onclick=\"if(confirm('Restart into the previous firmware?'))fetch('/api/rollback',{method:'POST'}).then(()=>alert('Restarting into the previous firmware. Reload in 20 seconds.'))\">Boot the previous firmware</button>" : "");
+  page.replace("%PENDING%", ota_pending() ? "<span class=\"watch\">Not confirmed yet: if it fails before it has run "
+                                            "for a while, the previous firmware comes back by itself.</span>"
+                                          : "");
+  page.replace("%ROLLBACK%",
+               ota_can_roll_back()
+                   ? "<button type=\"button\" class=\"btn\" onclick=\"if(confirm('Restart into the previous "
+                     "firmware?'))fetch('/api/rollback',{method:'POST'}).then(()=>alert('Restarting into the previous "
+                     "firmware. Reload in 20 seconds.'))\">Boot the previous firmware</button>"
+                   : "");
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "text/html", page);
   if (!hotspot) ota_web_served();
@@ -352,13 +459,17 @@ void handle_settings_post() {
   }
   {
     String ip = server.arg("ip"), mask = server.arg("mask"), gw = server.arg("gw"), dns = server.arg("dns");
-    ip.trim(); mask.trim(); gw.trim(); dns.trim();
+    ip.trim();
+    mask.trim();
+    gw.trim();
+    dns.trim();
     IPAddress check;
-    if (server.arg("ipmode") != "static" || !check.fromString(ip)) ip = "";   // DHCP, or no usable address
+    if (server.arg("ipmode") != "static" || !check.fromString(ip)) ip = "";  // DHCP, or no usable address
     if (!check.fromString(mask)) mask = "255.255.255.0";
     if (!check.fromString(gw)) gw = "";
     if (!check.fromString(dns)) dns = "";
-    if (ip != settings.static_ip || mask != settings.subnet || gw != settings.gateway || dns != settings.dns) wifi_changed = true;
+    if (ip != settings.static_ip || mask != settings.subnet || gw != settings.gateway || dns != settings.dns)
+      wifi_changed = true;
     settings.static_ip = ip;
     settings.subnet = mask;
     settings.gateway = gw;
@@ -368,7 +479,8 @@ void handle_settings_post() {
   {
     const String pk = server.arg("pa_key");
     String pa_key = settings.purpleair_key;
-    if (pk == " ") pa_key = "";
+    if (pk == " ")
+      pa_key = "";
     else if (pk.length()) {
       pa_key = pk;
       pa_key.trim();
@@ -377,7 +489,8 @@ void handle_settings_post() {
     const int pa_bak = server.arg("pa_bak").toInt();
     const String ak = server.arg("an_key");
     String an_key = settings.airnow_key;
-    if (ak == " ") an_key = "";
+    if (ak == " ")
+      an_key = "";
     else if (ak.length()) {
       an_key = ak;
       an_key.trim();
@@ -393,6 +506,29 @@ void handle_settings_post() {
     settings.purpleair_backup = pa_bak;
     settings.airnow_key = an_key;
     settings.airnow_zip = an_zip;
+  }
+  if (server.hasArg("profile")) {
+    auto bounded = [](const char *key, int lo, int hi, int fallback) {
+      if (!server.hasArg(key)) return fallback;
+      int v = server.arg(key).toInt();
+      return v >= lo && v <= hi ? v : fallback;
+    };
+    settings.profile = bounded("profile", 0, 5, settings.profile);
+    settings.footer = bounded("footer", 0, 2, settings.footer);
+    settings.sleep_start = bounded("sleep_start", 0, 23, settings.sleep_start);
+    settings.sleep_end = bounded("sleep_end", 0, 23, settings.sleep_end);
+    settings.targets.co2 = bounded("co2", 801, 1499, settings.targets.co2);
+    settings.targets.pm = bounded("pm", 10, 35, settings.targets.pm);
+    settings.targets.voc = bounded("voc", 151, 500, settings.targets.voc);
+    settings.targets.nox = bounded("nox", 21, 500, settings.targets.nox);
+    settings.targets.hcho = bounded("hcho", 41, 200, settings.targets.hcho);
+    settings.trends[0] = bounded("trend0", 0, 6, settings.trends[0]);
+    settings.trends[1] = bounded("trend1", 0, 6, settings.trends[1]);
+    settings.trends[2] = bounded("trend2", 0, 6, settings.trends[2]);
+    if (settings.sleep_start == settings.sleep_end) {
+      settings.sleep_start = 22;
+      settings.sleep_end = 7;
+    }
   }
   settings.fahrenheit = server.arg("units") != "c";
   settings.clock_24h = server.arg("clock") == "24";
@@ -424,8 +560,10 @@ void handle_settings_post() {
     settings.mqtt_port = port > 0 && port < 65536 ? port : 1883;
     settings.mqtt_user = user;
     const String mp = server.arg("mq_pass");
-    if (mp == " ") settings.mqtt_password = "";
-    else if (mp.length()) settings.mqtt_password = mp;
+    if (mp == " ")
+      settings.mqtt_password = "";
+    else if (mp.length())
+      settings.mqtt_password = mp;
   }
   const String pw = server.arg("web_pw");
   if (pw == " ") {
@@ -439,9 +577,14 @@ void handle_settings_post() {
   String page = FPSTR(kSavedPage);
   const bool hotspot = on_hotspot();
   if (wifi_changed && settings.have_wifi()) {
-    page.replace("%MSG%", "<p>Joining <b>" + html_escape(settings.ssid) + "</b>. Watch the screen: the Wi-Fi mark appears when it's connected, "
-                          "and then the page is at <b>http://paperair.local/</b> on that network.</p>" +
-                          (hotspot ? "<p class=\"muted\">The setup hotspot stays open for a minute in case the password was wrong.</p>" : ""));
+    page.replace(
+        "%MSG%",
+        "<p>Joining <b>" + html_escape(settings.ssid) +
+            "</b>. Watch the screen: the Wi-Fi mark appears when it's connected, "
+            "and then the page is at <b>http://paperair.local/</b> on that network.</p>" +
+            (hotspot
+                 ? "<p class=\"muted\">The setup hotspot stays open for a minute in case the password was wrong.</p>"
+                 : ""));
     page.replace("%REFRESH%", "");
     page.replace("%NEXT%", hotspot ? "/settings" : "/");
   } else {
@@ -465,7 +608,7 @@ void handle_scan() {
     if (!WiFi.SSID(i).length()) continue;
     bool dup = false;
     for (JsonObject o : arr)
-      if (o["ssid"] == WiFi.SSID(i)) {   // keep the strongest of each name
+      if (o["ssid"] == WiFi.SSID(i)) {  // keep the strongest of each name
         dup = true;
         if (WiFi.RSSI(i) > o["rssi"].as<int>()) o["rssi"] = WiFi.RSSI(i);
       }
@@ -488,14 +631,15 @@ void web_begin(const WebHooks &h) {
   const char *headers[] = {"Cookie", "Authorization"};
   server.collectHeaders(headers, 2);
   server.on("/", HTTP_GET, [] {
-    if (on_hotspot()) {   // a phone on the setup hotspot wants the settings page
+    if (on_hotspot()) {  // a phone on the setup hotspot wants the settings page
       server.sendHeader("Location", "/settings");
       server.send(302, "text/plain", "");
       return;
     }
     if (!require_login(true)) return;
     server.sendHeader("Cache-Control", "no-store");
-    server.send(200, "text/html", FPSTR(kPage));
+    server.sendHeader("Content-Encoding", "gzip");
+    server.send_P(200, "text/html", reinterpret_cast<const char *>(kPage), sizeof kPage);
   });
   server.on("/login", HTTP_GET, [] { handle_login_page(); });
   server.on("/login", HTTP_POST, handle_login_post);
@@ -509,6 +653,19 @@ void web_begin(const WebHooks &h) {
   server.on("/settings", HTTP_POST, handle_settings_post);
   server.on("/api/scan", HTTP_GET, handle_scan);
   server.on("/api/now", HTTP_GET, handle_now);
+  server.on("/api/archive", HTTP_GET, handle_archive);
+  server.on("/api/check", HTTP_POST, [] {
+    if (!settings_allowed()) return;
+    if (server.arg("service") == "mqtt") {
+      mqtt_probe();
+    } else
+      outdoor_probe();
+    server.send(202, "text/plain", "Checking saved settings");
+  });
+  server.on("/api/check", HTTP_GET, [] {
+    if (!settings_allowed()) return;
+    server.send(200, "text/plain", server.arg("service") == "mqtt" ? mqtt_probe_status() : outdoor_probe_status());
+  });
   server.on("/api/history", HTTP_GET, handle_history);
   server.on("/history.csv", HTTP_GET, handle_csv);
   server.on("/api/refresh", HTTP_POST, [] {
@@ -563,8 +720,10 @@ void web_begin(const WebHooks &h) {
           esp_task_wdt_reset();
           if (upload_ok && !Update.hasError()) Update.write(up.buf, up.currentSize);
         } else if (up.status == UPLOAD_FILE_END) {
-          if (upload_ok && Update.end(true)) Serial.printf("Update: %u bytes written, restarting\n", up.totalSize);
-          else if (upload_ok) Update.printError(Serial);
+          if (upload_ok && Update.end(true))
+            Serial.printf("Update: %u bytes written, restarting\n", up.totalSize);
+          else if (upload_ok)
+            Update.printError(Serial);
         } else if (up.status == UPLOAD_FILE_ABORTED) {
           Update.abort();
         }

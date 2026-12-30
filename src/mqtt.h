@@ -15,14 +15,20 @@
 #include "screen.h"
 
 struct MqttHooks {
-  std::function<ui::ScreenData()> data;   // what the screen shows now
+  std::function<ui::ScreenData()> data;        // what the screen shows now
   std::function<const char *()> sensor_fault;  // what is wrong with the SEN66, or "none"
-  std::function<void()> refresh;          // full refresh of the screen
+  std::function<void()> refresh;               // full refresh of the screen
   std::function<void()> toggle_page;
+  std::function<void(ui::Page)> select_page;
   std::function<void()> before_restart;
 };
 
 void mqtt_begin(const MqttHooks &hooks);
 void mqtt_loop();
-void mqtt_reconfigure();   // after the settings page saves: reconnects if the broker or units changed
-String mqtt_status();      // "off", "connecting to ...", "connected to ..."
+void mqtt_reconfigure();  // after the settings page saves: reconnects if the broker or units changed
+String mqtt_status();     // "off", "connecting to ...", "connected to ..."
+
+bool mqtt_input(int index);
+
+void mqtt_probe();
+String mqtt_probe_status();

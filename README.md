@@ -11,7 +11,7 @@ shows the reading behind that advice large with its last 24 hours, plots three m
 beside it, and keeps the rest in a quiet line along the bottom. Which readings get a plot, and how
 far back the plots go, is set on the settings page.
 
-![Open a window: CO₂ has been building for about 2 hours](preview/ee05/co2.png)
+![Open a window · CO₂ is rising](preview/ee05/co2.png)
 
 | | |
 |---|---|
@@ -21,6 +21,28 @@ far back the plots go, is set on the settings page.
 These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/sim_ee05.py`), which
 runs the same 800×480 drawing code and five grey levels as the device and models the
 4.26" panel's measured reflectances (`measured_426_custom.json`).
+
+## What changed in 2.4
+
+Press **PAGE** for 24-hour trends, last night's report and a side-by-side PM2.5 comparison.
+**Settings → Display** has a layout preview, independent trend charts and three footer options.
+The default footer includes temperature and humidity. Check the temperature offset after fitting the enclosure.
+
+| Overnight report | Indoor and outdoor particles |
+|---|---|
+| ![Overnight](preview/ee05/morning.png) | ![Comparison](preview/ee05/compare.png) |
+| ![Several active alerts](preview/ee05/multiple.png) | ![Optional sensor warming](preview/ee05/warming.png) |
+
+**Settings → Air quality** has room presets, editable action levels and sleep hours in local time.
+Changing a preset updates the form. Review those values and save to apply them.
+The presets are display and alert preferences. They leave the urgent thresholds unchanged.
+The overnight report uses available five-minute samples and shows coverage. A previous-night comparison
+appears after two consecutive reports for the same sleep schedule. The clock must be synced.
+
+A solid bar marks an action and an inverted headline marks an urgent alert. The dotted area of each large
+plot marks sleep hours. The small number after a slash is the action level. Arrows indicate a meaningful
+change over 15–30 minutes of continuous readings. A rapid CO₂ drop is a sign of clearing air.
+When several readings need attention the headline prioritizes one and the detail lists the others.
 
 ## What it tells you
 
@@ -35,11 +57,11 @@ The headline is always one thing to do, most urgent first:
 | Strong smells or fumes | Air out the room. | VOC index 250 |
 | Gas stove fumes | Turn on the kitchen fan. | NOx index 50 |
 | CO₂ building up | Open a window. | 1,000 ppm |
-| Smoke outside | Keep the windows shut. | outdoor AQI above 150 |
+| High outdoor AQI | Keep the windows shut. | outdoor AQI above 150 |
 | A little above usual | The air is fine. | CO₂ 800, PM2.5 9, HCHO 40, VOC 150, NOx 20 |
 | Otherwise | The air is fresh. | |
 
-Outdoor air changes the advice. When it's smoky outside, "Open a window" becomes "Air out briefly".
+Outdoor air changes the advice. When outdoor AQI or particles are high, "Open a window" becomes "Air out briefly".
 For indoor particles, it suggests opening a window only when the outside air is cleaner.
 
 Advice appears as soon as a limit is passed, but the reading has to drop a little below the limit
@@ -53,7 +75,7 @@ Where the limits come from:
 - **Formaldehyde:** Health Canada and the WHO.
 - **VOC and NOx:** Sensirion's index scales.
 
-They're all in [`lib/air/src/advice.h`](lib/air/src/advice.h) if you'd like to change them.
+The defaults are in [alerts.h](lib/air/src/alerts.h). [advice.h](lib/air/src/advice.h) turns the assessment into words.
 
 ## Hardware
 
@@ -61,7 +83,10 @@ They're all in [`lib/air/src/advice.h`](lib/air/src/advice.h) if you'd like to c
 - **PaperAir EE05 B2B Sensor Carrier** ([`hardware/ee05_sensor_board/`](hardware/ee05_sensor_board)): custom 2-layer PCB (single-sided JLCPCB Economic PCBA) that plugs into the XIAO ESP32-S3 Plus 30-pin B2B header with a dedicated 3.3 V 500 mA sensor LDO, 4.7 kΩ I2C pull-ups, JST-GH socket for the SEN66, and 1×4 header for the SFA40. *(Alternatively, wire an Adafruit 6331 breakout to the EE05 D4/D5 extension port and build with `-DEE05_EXT_I2C`.)*
 - **Sensirion SEN66**: PM1 to PM10, CO₂, VOC and NOx index, temperature and humidity.
 - **Sensirion SFA40** (optional): formaldehyde. PaperAir finds it at startup. Without one, the
-  formaldehyde reading and its chart are left out.
+  formaldehyde reading and its chart are left out. Once detected, the SFA40 reports **warming up** until
+  valid data arrives, **out of range** for its status flag or **not responding** after 30 seconds
+  without a reply. The dashboard and MQTT expose the same status. The firmware retries communication.
+  A sensor that never responds at startup is indistinguishable from an absent sensor.
 
 Both sensors share the board's I2C bus:
 
@@ -129,9 +154,11 @@ screen and how often it refreshes, among other things.
 ### The web page
 
 On your network, open **http://paperair.local/** (or the IP address from the serial log) and sign
-in with the web password. It shows what the screen shows plus more: every reading with a good /
-elevated / high mark and a sparkline, a 24-hour chart of any reading (tap a tile; hover for the
-value at a time; 1 h to 24 h ranges with the watch and act levels shaded), the outdoor AQI, and the
+in with the web password. Tap a reading to chart it, then choose a time span or overlay another reading.
+The dashed blue line uses its own scale for a different metric and the same scale for the previous day.
+Hover or touch the chart for exact values. **Mark now** adds an event to this browser's local history
+(up to 100 events). Above-target times are estimates based on interval averages. The newest five-minute
+average updates with the dashboard. The page also shows outdoor air and the
 device's state. Buttons refresh the screen, switch its page, download the history as CSV, and
 restart. **Settings** changes everything the setup hotspot did, with a Wi-Fi scan, and can open the
 hotspot again.
@@ -145,6 +172,19 @@ curl -H "Authorization: Bearer <password>" http://paperair.local/api/history
 
 `/api/now` has the readings, advice, outdoor air and device state; `/api/history` the 24 hours at
 5-minute steps, oldest first. `/history.csv` is the same as a spreadsheet.
+
+Longer ranges need a synced clock and accumulate on the device. The archive uses completed UTC intervals.
+A partial interval averages the samples available. Missing intervals are gaps.
+
+| Range | Interval | Endpoint |
+|---|---|---|
+| 7 days | 30 minutes | `/api/archive?interval=1800` |
+| 30 days | 2 hours | `/api/archive?interval=7200` |
+| 365 days | 1 day | `/api/archive?interval=86400` |
+
+Each row contains CO₂, PM1, PM2.5, PM10, VOC, NOx, HCHO, temperature and humidity in that order.
+The `end` field gives the Unix time at the end of the last interval. **Test saved connection** checks
+the configured outdoor provider chain or sends a test message to the saved MQTT broker.
 
 ### Home Assistant
 
@@ -164,7 +204,19 @@ AQI, outdoor PM2.5, the advice headline, an **Air status** of `starting` / `no_s
 switch its page and restart it. Readings are sent every 30 seconds; if PaperAir goes offline its
 sensors show as unavailable. The device card on the web page shows whether it is connected.
 
-The JSON API above still works too, for anything that would rather poll.
+Discovery also includes a display page selector, 30-minute changes, consecutive minutes above each target,
+outdoor data age, active alerts, ventilation advice and outdoor preference. For a fitted SFA40, see
+**SFA40 status**. Use the device's existing `paperair/<id>` prefix for optional automation inputs.
+
+| Topic suffix | Active payload |
+|---|---|
+| `/input/window` | `OPEN` |
+| `/input/purifier` | `ON` |
+| `/input/hvac` | `ON` |
+
+Publish on change and at least every four minutes, without retaining the message.
+Send `OFF` to clear. Inputs expire after five minutes. The page command accepts
+`main`, `trends`, `morning` and `compare` on `/cmd` in addition to the existing commands.
 
 ### Updating over Wi-Fi
 
@@ -187,13 +239,13 @@ time.
 
 The hotspot opens by itself when there is no Wi-Fi saved, when joining keeps failing for 3
 minutes, or when the **REFRESH** button (`KEY2`) is held for 3
-seconds (hold it again, or wait 15 minutes, to close it). While it is open the screen says how to reach it.
+seconds (hold it again, or wait 15 minutes, to close it). Initial and manual setup show instructions. During automatic recovery, the indoor advice stays visible and outdoor data expires after an hour.
 
 ### Buttons
 
 | Button | Does |
 |---|---|
-| **PAGE** (`KEY3`, GPIO8) | Switch between the main page and the 24-hour trends. The trends page goes back by itself after 2 minutes. |
+| **PAGE** (`KEY3`, GPIO8) | Cycle through Main, Trends, Morning and Compare. Return to Main automatically after 2 minutes. |
 | **REFRESH** (`KEY2`, GPIO3) | A full refresh to clear any ghosting (one also happens every hour). Held for 3 seconds: open or close the setup hotspot. |
 
 The 24-hour history is saved to flash every 5 minutes and comes back after a restart or a power
@@ -201,7 +253,7 @@ cut, with a gap for the time it was off.
 
 ### If the SEN66 stops answering
 
-PaperAir keeps trying to start it again. With the sensor carrier it also turns the sensors'
+After two minutes without an initial response, the display prompts you to check the cable. PaperAir keeps trying to start it again. With the sensor carrier it also turns the sensors'
 power off and on after a minute without readings, then waits longer between each try. The SFA40 is on
 the same supply, so formaldehyde takes about 10 minutes to come back after that.
 
@@ -211,7 +263,19 @@ Once the SEN66 is in its enclosure, compare its temperature with a thermometer f
 adjustment in the settings page (or `kTemperatureOffsetC` in `config.h`, for example `-2.0` if it
 reads 2 °C warm). Humidity is corrected to match.
 
+## Simulator checks
+
+After building EE05, run `python preview/ee05_sim/sim_ee05.py --check` with NumPy and Pillow
+installed to compare the rendered pages to the committed previews. Omit `--check` to regenerate them.
+For the local web simulation, install Playwright, run `python -m playwright install chromium`
+and then `python tools/sim_web.py`. Screenshots go to `.pio/web-preview/`. The build embeds
+the files in `web/` with `tools/web_assets.py`. No separate filesystem upload is needed.
+
 ## Outdoor air
+
+AirNow's overall AQI can be driven by ozone or PM10. Low particle levels alone cannot make high
+overall AQI count as clean. AirNow PM2.5 is an estimate derived from its particle AQI.
+
 
 PaperAir tries three sources in order:
 

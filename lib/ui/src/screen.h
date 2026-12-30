@@ -11,6 +11,7 @@
 
 #include "advice.h"
 #include "readings.h"
+#include "sensirion.h"
 
 namespace ui {
 
@@ -22,19 +23,31 @@ constexpr int kWidth = 960;
 constexpr int kHeight = 540;
 #endif
 
-enum class Page { Main, Trends };
+enum class Page { Main, Trends, Morning, Compare };
+inline const char *page_name(Page p) {
+  constexpr const char *names[] = {"main", "trends", "morning", "compare"};
+  return names[(int)p];
+}
 
 struct ScreenData {
-  air::Readings now;                    // latest indoor readings (NAN = none)
+  air::Targets targets;
+  air::Night night;
+  float previous_night = NAN;
+  int sleep_start = 22, sleep_end = 7, footer = 0;
+  air::Metric trends[3] = {air::Metric::CO2, air::Metric::PM25, air::Metric::HCHO};
+  unsigned outdoor_minutes = 0;
+  bool sensor_seen = false, sensor_ok = false, fault = false;
+  air::Readings now;  // latest indoor readings (NAN = none)
   const air::History *history = nullptr;
   air::Advice advice;
   air::Outdoor outdoor;
-  int indoor_aqi = -1;                  // from PM2.5
-  bool hcho_fitted = false;             // an SFA40 is connected
+  int indoor_aqi = -1;  // from PM2.5
+  air::SfaStatus sfa = air::SfaStatus::Absent;
+  bool hcho_fitted = false;  // an SFA40 is connected
   bool fahrenheit = true;
   bool clock_24h = false;
-  bool voc_alerts = true;               // false: no "past its limit" mark under VOC
-  bool co2_alerts = true;               // false: no "past its limit" mark under CO2
+  bool voc_alerts = true;  // false: no "past its limit" mark under VOC
+  bool co2_alerts = true;  // false: no "past its limit" mark under CO2
   bool wifi_ok = true;
   bool time_valid = false;
   std::tm local_time{};
@@ -42,8 +55,8 @@ struct ScreenData {
   // The main page's plots (settings page). big = Count: automatic, the reading the advice is about.
   air::Metric big = air::Metric::Count;
   air::Metric side[3] = {air::Metric::PM25, air::Metric::VOC, air::Metric::NOx};
-  int span_hours = 24;                  // how far back the main page's plots go: 6, 12 or 24
-  bool fit_scale = false;               // plots scaled to their data, not from zero to past the limit
+  int span_hours = 24;     // how far back the main page's plots go: 6, 12 or 24
+  bool fit_scale = false;  // plots scaled to their data, not from zero to past the limit
 };
 
 void draw(M5Canvas &canvas, const ScreenData &d);

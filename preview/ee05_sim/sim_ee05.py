@@ -111,6 +111,8 @@ def main():
         subprocess.check_call([exe, tmp], env=env)
 
         meas = os.path.join(HERE, "measured_426_custom.json")
+        check = "--check" in sys.argv
+        expected = {os.path.basename(p) for p in glob.glob(os.path.join(OUT_DIR, "*.png"))}
         for fn in sorted(os.listdir(tmp)):
             if not fn.endswith(".idx"):
                 continue
@@ -118,8 +120,18 @@ def main():
             view = blend_greys(idx, meas)
             view = np.where(view <= 0.0031308, 12.92 * view, 1.055 * np.clip(view, 0, 1) ** (1 / 2.4) - 0.055)
             out_png = os.path.join(OUT_DIR, fn[:-4] + ".png")
-            Image.fromarray(np.clip(view * 255 + 0.5, 0, 255).astype(np.uint8)).save(out_png)
+            pixels = np.clip(view * 255 + 0.5, 0, 255).astype(np.uint8)
+            if check:
+                expected.discard(os.path.basename(out_png))
+                baseline = np.asarray(Image.open(out_png).convert("RGB"), dtype=np.int16)
+                # Tolerate small differences in libm rounding across host platforms.
+                if baseline.shape != pixels.shape or np.mean(np.abs(baseline - pixels) > 20) > 0.001:
+                    raise SystemExit("Screen changed: " + fn)
+            else:
+                Image.fromarray(pixels).save(out_png)
             print("Rendered:", out_png)
+        if check and expected:
+            raise SystemExit("Missing scenarios: " + str(expected))
 
 
 if __name__ == "__main__":

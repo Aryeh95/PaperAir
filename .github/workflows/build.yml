@@ -19,6 +19,12 @@ jobs:
         run: pio test -e native
       - name: Firmware (without secrets.h)
         run: pio run -e ee05
+      - name: UI simulations
+        run: |
+          pip install pillow numpy playwright
+          python preview/ee05_sim/sim_ee05.py --check
+          python -m playwright install chromium --with-deps
+          python tools/sim_web.py
       - name: Firmware (with secrets.example.h)
         run: |
           cp include/secrets.example.h include/secrets.h

@@ -4,3 +4,5 @@ include/secrets.h
 __pycache__/
 enclosure/ee05/ref/
 enclosure/ee05/EE05_SEN66_SFA40_Full_Assembly.step
+
+/include/web_assets.h
