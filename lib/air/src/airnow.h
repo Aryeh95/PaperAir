@@ -17,7 +17,7 @@ struct AirNowReading {
   bool ok = false;
   int aqi = -1;       // overall: the highest of the pollutants
   int pm25_aqi = -1;  // -1 if no monitor nearby reports PM2.5
-  std::string error;
+  std::string error, dominant;
 };
 
 inline AirNowReading parse_airnow(const char *body, size_t len) {
@@ -37,7 +37,10 @@ inline AirNowReading parse_airnow(const char *body, size_t len) {
     const char *parameter = o["parameterName"] | (o["ParameterName"] | "");
     if (aqi < 0) continue;
     r.ok = true;
-    r.aqi = std::max(r.aqi, aqi);
+    if (aqi > r.aqi) {
+      r.aqi = aqi;
+      r.dominant = parameter;
+    }
     if (std::strcmp(parameter, "PM2.5") == 0) r.pm25_aqi = aqi;
   }
   if (!r.ok) r.error = "no observations nearby";

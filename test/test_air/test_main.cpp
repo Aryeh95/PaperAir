@@ -39,7 +39,7 @@ static void test_aqi_round_trip() {
   }
   TEST_ASSERT_TRUE(std::isnan(pm25_from_aqi(-1)));
   TEST_ASSERT_EQUAL_STRING("clean", aqi_word(26));
-  TEST_ASSERT_EQUAL_STRING("smoky", aqi_word(160));
+  TEST_ASSERT_EQUAL_STRING("unhealthy", aqi_word(160));
 }
 
 // ---- Humidity --------------------------------------------------------------
@@ -64,9 +64,9 @@ static void test_epa_correction() {
 }
 
 static void test_channel_agreement() {
-  TEST_ASSERT_TRUE(purpleair_channels_agree(3, 7.9f));   // under 5 apart
-  TEST_ASSERT_FALSE(purpleair_channels_agree(2, 20));    // far apart
-  TEST_ASSERT_TRUE(purpleair_channels_agree(50, 60));    // 10 apart but only 18%
+  TEST_ASSERT_TRUE(purpleair_channels_agree(3, 7.9f));  // under 5 apart
+  TEST_ASSERT_FALSE(purpleair_channels_agree(2, 20));   // far apart
+  TEST_ASSERT_TRUE(purpleair_channels_agree(50, 60));   // 10 apart but only 18%
   TEST_ASSERT_FALSE(purpleair_channels_agree(NAN, 3));
 }
 
@@ -127,7 +127,7 @@ static void test_history() {
   h.add(60 * 1000, r);
   TEST_ASSERT_EQUAL(1, h.size());
   TEST_ASSERT_EQUAL_FLOAT(1000, h.at(Metric::CO2, 0));  // average of the open 5 minutes
-  h.add(History::kBucketMs * 3, r);                      // two empty periods in between
+  h.add(History::kBucketMs * 3, r);                     // two empty periods in between
   TEST_ASSERT_EQUAL(4, h.size());
   TEST_ASSERT_TRUE(std::isnan(h.at(Metric::CO2, 1)));
   TEST_ASSERT_EQUAL_FLOAT(1000, h.at(Metric::CO2, 3));
@@ -152,11 +152,11 @@ static void test_history_save_restore() {
   r[Metric::CO2] = 888;
   g.add(30 * 1000, r);
   TEST_ASSERT_TRUE(g.restore(buf, n, t + 20 * 60 + 30, 30 * 1000));
-  TEST_ASSERT_EQUAL(1 + 4 + 11, g.size());                // open, 4 empty, 11 saved
+  TEST_ASSERT_EQUAL(1 + 4 + 11, g.size());  // open, 4 empty, 11 saved
   TEST_ASSERT_EQUAL_FLOAT(888, g.at(Metric::CO2, 0));
   TEST_ASSERT_TRUE(std::isnan(g.at(Metric::CO2, 1)));
   TEST_ASSERT_TRUE(std::isnan(g.at(Metric::CO2, 4)));
-  TEST_ASSERT_EQUAL_FLOAT(777, g.at(Metric::CO2, 5));     // the period that was open when saved
+  TEST_ASSERT_EQUAL_FLOAT(777, g.at(Metric::CO2, 5));  // the period that was open when saved
   TEST_ASSERT_EQUAL_FLOAT(590, g.at(Metric::CO2, 6));
   TEST_ASSERT_EQUAL_FLOAT(500, g.at(Metric::CO2, 15));
 
@@ -289,7 +289,7 @@ static void test_advice_states() {
   a = advise(room(600, 5, 45, 300), h, Outdoor(), true, true, false);  // VOC alerts off
   TEST_ASSERT_EQUAL(Topic::None, a.topic);
   TEST_ASSERT_EQUAL(Mood::Fresh, a.mood);
-  a = advise(room(1600, 5), h, Outdoor(), true, true, true, false);    // CO2 alerts off
+  a = advise(room(1600, 5), h, Outdoor(), true, true, true, false);  // CO2 alerts off
   TEST_ASSERT_EQUAL(Topic::None, a.topic);
   TEST_ASSERT_EQUAL(Mood::Fresh, a.mood);
 }
@@ -319,7 +319,7 @@ static void test_advice_duration() {
   Readings r = room(1180, 5);
   for (int i = 0; i < 36; i++) h.push_for_preview(r);  // 3 hours above 800 ppm
   auto a = advise(r, h, Outdoor(), true, true);
-  TEST_ASSERT_EQUAL_STRING("CO₂ has been building for about 3 hours.", a.detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("CO₂ has stayed above 1,000 ppm for about 3 hours.", a.detail.c_str());
 }
 
 static void test_formatting() {
@@ -345,14 +345,14 @@ static void test_sensirion_crc() {
 }
 
 static void test_decode_sen66() {
-  const uint16_t w[9] = {32, 58, 70, 94, 4123, (uint16_t) 4360, 1120, 10, 1180};
+  const uint16_t w[9] = {32, 58, 70, 94, 4123, (uint16_t)4360, 1120, 10, 1180};
   Sen66Values s = decode_sen66(w);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 5.8f, s.pm25);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 41.23f, s.humidity);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 21.8f, s.temperature);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 112, s.voc);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 1180, s.co2);
-  const uint16_t neg[9] = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0x7FFF, (uint16_t) -400, 0x7FFF, 0x7FFF, 0xFFFF};
+  const uint16_t neg[9] = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0x7FFF, (uint16_t)-400, 0x7FFF, 0x7FFF, 0xFFFF};
   s = decode_sen66(neg);
   TEST_ASSERT_TRUE(std::isnan(s.pm25));
   TEST_ASSERT_TRUE(std::isnan(s.co2));
@@ -396,8 +396,91 @@ static void test_decode_sfa40() {
   TEST_ASSERT_TRUE(std::isnan(s.hcho));
 }
 
+static void test_mixed_outdoor() {
+  const char body[] = R"([{"parameterName":"OZONE","nowcastAQI":168},{"parameterName":"PM2.5","nowcastAQI":26}])";
+  auto reading = parse_airnow(body, sizeof body - 1);
+  TEST_ASSERT_EQUAL_STRING("OZONE", reading.dominant.c_str());
+  Outdoor out{true, reading.aqi, pm25_from_aqi(reading.pm25_aqi), "AirNow", reading.dominant, true};
+  History h;
+  auto a = advise(room(1180, 3), h, out, true, true);
+  TEST_ASSERT_TRUE(a.assessment.restricted);
+  TEST_ASSERT_FALSE(a.assessment.clean);
+  a = advise(room(600, 25), h, out, true, true);
+  TEST_ASSERT_FALSE(a.assessment.preferOutside);
+  TEST_ASSERT_TRUE(a.outdoor.find("opening") == std::string::npos);
+}
+static void test_independent_alerts() {
+  History h;
+  auto a = advise(room(620, 20), h, {}, true, true);
+  a = advise(room(780, 5), h, {}, true, true, true, true, &a);
+  TEST_ASSERT_EQUAL(Mood::Fresh, a.mood);
+  a = advise(room(1600, 21), h, {}, true, true);
+  TEST_ASSERT_TRUE(a.assessment.active.find("PM2.5") != std::string::npos);
+  a = advise(room(700, 14), h, {}, true, true, true, true, &a);
+  TEST_ASSERT_EQUAL(Topic::Particles, a.topic);
+  Targets targets;
+  targets.co2 = 900;
+  a = advise(room(930, 5), h, {}, true, true, true, true, nullptr, targets);
+  TEST_ASSERT_EQUAL(Mood::Act, a.mood);
+}
+static void test_falling_and_gap() {
+  History h;
+  for (int i = 0; i < 6; i++) h.push_for_preview(room(1400 - i * 60, 5));
+  auto a = advise(room(1100, 5), h, {}, true, true);
+  TEST_ASSERT_TRUE(a.detail.find("down 300") != std::string::npos);
+  h.push_for_preview({});
+  h.push_for_preview(room(650, 5));
+  TEST_ASSERT_EQUAL(0, trend(h, Metric::CO2).direction());
+  TEST_ASSERT_TRUE(expired(300, UINT32_MAX - 20, 320));
+  TEST_ASSERT_FALSE(expired(300, UINT32_MAX - 20, 322));
+  TEST_ASSERT_FALSE(expired(3599999, 0, 3600000));
+  TEST_ASSERT_TRUE(expired(3600000, 0, 3600000));
+}
+static void test_boundaries_and_recovery() {
+  History h;
+  h.add(0, room(1200, 4));
+  TEST_ASSERT_EQUAL(0, h.minutes_above(Metric::CO2, 1000));
+  h.add(360000, room(1200, 4));
+  TEST_ASSERT_EQUAL(6, h.minutes_above(Metric::CO2, 1000));
+  TEST_ASSERT_EQUAL(Mood::Fine, advise(room(1000, 15), h, {}, true, true).mood);
+  TEST_ASSERT_EQUAL(Mood::Urgent, advise(room(600, 35.5f), h, {}, true, true).mood);
+  TEST_ASSERT_EQUAL(Mood::Act, advise(room(600, 5, 45, 250), h, {}, true, true).mood);
+  auto missing = advise({}, h, {}, true, false);
+  auto recovered = advise(room(600, 4), h, {}, true, true, true, true, &missing);
+  TEST_ASSERT_EQUAL(Mood::Fresh, recovered.mood);
+  auto on = advise(room(600, 20), h, {}, true, true, true, true, nullptr, {}, true);
+  TEST_ASSERT_EQUAL_STRING("Purifier running.", on.headline.c_str());
+  auto window = advise(room(1100, 5), h, {}, true, true, true, true, nullptr, {}, false, true);
+  TEST_ASSERT_EQUAL_STRING("Window open. CO₂ is high.", window.headline.c_str());
+}
+static void test_optional_sensor() {
+  Sfa40Values f{NAN, 40, 21, true, false};
+  TEST_ASSERT_EQUAL(SfaStatus::Absent, sfa_status(false, 0, f));
+  TEST_ASSERT_EQUAL(SfaStatus::Warming, sfa_status(true, 0, f));
+  f.out_of_spec = true;
+  TEST_ASSERT_EQUAL(SfaStatus::Range, sfa_status(true, 0, f));
+  TEST_ASSERT_EQUAL(SfaStatus::Offline, sfa_status(true, 30000, f));
+  f = {21, 45, 20, false, false};
+  TEST_ASSERT_EQUAL(SfaStatus::Ready, sfa_status(true, 0, f));
+}
+static void test_night() {
+  History h;
+  for (int i = 0; i < 109; i++) h.push_for_preview(room(1100, 3));
+  auto n = overnight(h, 420, 22, 7, 1000);
+  TEST_ASSERT_EQUAL(108, n.samples);
+  TEST_ASSERT_EQUAL(540, n.over);
+  TEST_ASSERT_EQUAL_FLOAT(1100, n.average());
+  TEST_ASSERT_EQUAL(0, overnight(h, 420, 8, 10, 1000).samples);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
+  RUN_TEST(test_mixed_outdoor);
+  RUN_TEST(test_independent_alerts);
+  RUN_TEST(test_falling_and_gap);
+  RUN_TEST(test_night);
+  RUN_TEST(test_optional_sensor);
+  RUN_TEST(test_boundaries_and_recovery);
   RUN_TEST(test_aqi_breakpoints);
   RUN_TEST(test_aqi_round_trip);
   RUN_TEST(test_humidity_compensation);

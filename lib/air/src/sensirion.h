@@ -25,7 +25,7 @@ inline uint8_t sensirion_crc(const uint8_t *data, size_t len) {
   uint8_t crc = 0xFF;
   for (size_t i = 0; i < len; i++) {
     crc ^= data[i];
-    for (int bit = 0; bit < 8; bit++) crc = (crc & 0x80) ? (uint8_t) ((crc << 1) ^ 0x31) : (uint8_t) (crc << 1);
+    for (int bit = 0; bit < 8; bit++) crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x31) : (uint8_t)(crc << 1);
   }
   return crc;
 }
@@ -35,7 +35,7 @@ inline bool sensirion_unpack(const uint8_t *bytes, size_t words, uint16_t *out) 
   for (size_t i = 0; i < words; i++) {
     const uint8_t *w = bytes + i * 3;
     if (sensirion_crc(w, 2) != w[2]) return false;
-    out[i] = (uint16_t) (w[0] << 8 | w[1]);
+    out[i] = (uint16_t)(w[0] << 8 | w[1]);
   }
   return true;
 }
@@ -55,7 +55,7 @@ struct Sen66Values {
 
 inline Sen66Values decode_sen66(const uint16_t w[9]) {
   auto pm = [](uint16_t v) { return v == 0xFFFF ? NAN : v / 10.0f; };
-  auto sgn = [](uint16_t v, float scale) { return v == 0x7FFF ? NAN : (int16_t) v / scale; };
+  auto sgn = [](uint16_t v, float scale) { return v == 0x7FFF ? NAN : (int16_t)v / scale; };
   Sen66Values s;
   s.pm1 = pm(w[0]);
   s.pm25 = pm(w[1]);
@@ -65,7 +65,7 @@ inline Sen66Values decode_sen66(const uint16_t w[9]) {
   s.temperature = sgn(w[5], 200);
   s.voc = sgn(w[6], 10);
   s.nox = sgn(w[7], 10);
-  s.co2 = w[8] == 0xFFFF ? NAN : (float) w[8];
+  s.co2 = w[8] == 0xFFFF ? NAN : (float)w[8];
   return s;
 }
 
@@ -91,6 +91,28 @@ struct Sfa40Values {
   float humidity, temperature;
   bool warming_up, out_of_spec;
 };
+
+enum class SfaStatus { Absent, Warming, Ready, Range, Offline };
+inline SfaStatus sfa_status(bool detected, uint32_t age, const Sfa40Values &reading) {
+  if (!detected) return SfaStatus::Absent;
+  if (age >= 30000) return SfaStatus::Offline;
+  if (reading.out_of_spec) return SfaStatus::Range;
+  return reading.warming_up || !std::isfinite(reading.hcho) ? SfaStatus::Warming : SfaStatus::Ready;
+}
+inline const char *sfa_text(SfaStatus s) {
+  switch (s) {
+    case SfaStatus::Warming:
+      return "warming up";
+    case SfaStatus::Ready:
+      return "reading";
+    case SfaStatus::Range:
+      return "out of range";
+    case SfaStatus::Offline:
+      return "not responding";
+    default:
+      return "not fitted";
+  }
+}
 
 inline Sfa40Values decode_sfa40(const uint16_t w[4]) {
   Sfa40Values s;

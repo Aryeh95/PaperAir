@@ -7,7 +7,7 @@
 namespace air {
 
 enum class Metric : uint8_t { CO2, PM1, PM25, PM10, VOC, NOx, HCHO, Temp, Humidity, Count };
-constexpr int kMetrics = (int) Metric::Count;
+constexpr int kMetrics = (int)Metric::Count;
 
 // Units: CO2 ppm, PM ug/m3, VOC and NOx Sensirion index, HCHO ppb, Temp degrees C, Humidity %.
 // NAN means no reading (sensor missing or still warming up).
@@ -16,29 +16,29 @@ struct Readings {
   Readings() {
     for (float &x : v) x = NAN;
   }
-  float &operator[](Metric m) { return v[(int) m]; }
-  float operator[](Metric m) const { return v[(int) m]; }
+  float &operator[](Metric m) { return v[(int)m]; }
+  float operator[](Metric m) const { return v[(int)m]; }
 };
 
-// 24 hours of 5-minute averages, for the charts and for "building for 3 hours".
+// 24 hours of 5-minute averages, for charts and continuous time over a target.
 // The device saves it to flash now and then (save / restore), so it survives a restart.
 class History {
  public:
   static constexpr uint32_t kBucketMs = 5UL * 60UL * 1000UL;
   static constexpr int kSlots = 288;
-  static constexpr size_t kSaveSize = 16 + (size_t) kSlots * kMetrics * sizeof(float);
+  static constexpr size_t kSaveSize = 16 + (size_t)kSlots * kMetrics * sizeof(float);
 
   // Writes the finished periods, and the current one as if finished, newest first, with the
   // wall-clock time (Unix seconds). Returns the bytes used.
   size_t save(uint8_t *out, size_t cap, uint32_t now_unix) const {
     const int n = size() < kSlots ? size() : kSlots;
-    if (cap < 16 + (size_t) n * kMetrics * sizeof(float)) return 0;
-    uint32_t head[4] = {kMagic, (uint32_t) n, now_unix, 0};
+    if (cap < 16 + (size_t)n * kMetrics * sizeof(float)) return 0;
+    uint32_t head[4] = {kMagic, (uint32_t)n, now_unix, 0};
     copy_(out, head, 16);
     uint8_t *p = out + 16;
     for (int age = 0; age < n; age++) {
       for (int m = 0; m < kMetrics; m++) {
-        const float v = at((Metric) m, age);
+        const float v = at((Metric)m, age);
         copy_(p, &v, sizeof v);
         p += sizeof v;
       }
@@ -55,7 +55,7 @@ class History {
     uint32_t head[4];
     copy_(head, in, 16);
     const uint32_t n = head[1], saved_at = head[2];
-    if (head[0] != kMagic || n == 0 || n > (uint32_t) kSlots || len < 16 + n * kMetrics * sizeof(float)) return false;
+    if (head[0] != kMagic || n == 0 || n > (uint32_t)kSlots || len < 16 + n * kMetrics * sizeof(float)) return false;
     const uint32_t up_s = uptime_ms / 1000;
     if (now_unix <= up_s) return false;
     uint32_t boot_unix = now_unix - up_s;
@@ -64,18 +64,18 @@ class History {
       boot_unix = saved_at;                         // small rounding or NTP step across a fast restart
     }
     const uint32_t gap = (boot_unix - saved_at) / (kBucketMs / 1000);
-    if (gap >= (uint32_t) kSlots) return false;
+    if (gap >= (uint32_t)kSlots) return false;
 
     const int keep_post = size_;  // size_ < kSlots and restored_ is false, so data_[0..keep_post-1] are oldest->newest
-    const int keep_gap = (int) gap < kSlots - keep_post ? (int) gap : kSlots - keep_post;
-    const int keep_saved = (int) n < kSlots - keep_post - keep_gap ? (int) n : kSlots - keep_post - keep_gap;
+    const int keep_gap = (int)gap < kSlots - keep_post ? (int)gap : kSlots - keep_post;
+    const int keep_saved = (int)n < kSlots - keep_post - keep_gap ? (int)n : kSlots - keep_post - keep_gap;
     const int shift = keep_saved + keep_gap;
     for (int i = keep_post - 1; i >= 0; i--) data_[i + shift] = data_[i];
     for (int i = 0; i < keep_gap; i++) data_[keep_saved + i] = Readings();
     const uint8_t *p = in + 16;
     for (int i = 0; i < keep_saved; i++) {
       const int age = keep_saved - 1 - i;  // oldest of the kept saved periods first
-      copy_(data_[i].v, p + (size_t) age * kMetrics * sizeof(float), kMetrics * sizeof(float));
+      copy_(data_[i].v, p + (size_t)age * kMetrics * sizeof(float), kMetrics * sizeof(float));
     }
     size_ = shift + keep_post;
     head_ = size_ % kSlots;
@@ -85,13 +85,14 @@ class History {
   }
 
   void add(uint32_t now_ms, const Readings &r) {
+    open_minutes_ = (now_ms % kBucketMs) / 60000;
     const uint32_t bucket = now_ms / kBucketMs;
     if (!open_) {
       open_bucket_(bucket);
     } else if (bucket != bucket_id_) {
       close_bucket_();
       uint32_t gap = bucket - bucket_id_ - 1;  // whole buckets without any readings
-      if (gap > (uint32_t) kSlots) gap = 0;    // millis() wrapped (every ~49 days)
+      if (gap > (uint32_t)kSlots) gap = 0;     // millis() wrapped (every ~49 days)
       for (uint32_t i = 0; i < gap; i++) push_(Readings());
       open_bucket_(bucket);
     }
@@ -107,7 +108,7 @@ class History {
   int size() const { return size_ + (open_ ? 1 : 0); }
 
   float at(Metric m, int age) const {
-    const int i = (int) m;
+    const int i = (int)m;
     if (open_) {
       if (age == 0) return n_[i] ? sum_[i] / n_[i] : NAN;
       age--;
@@ -124,7 +125,7 @@ class History {
       if (std::isnan(v) || v <= level) break;
       n++;
     }
-    return n * 5;
+    return open_ && n ? (n - 1) * 5 + open_minutes_ : n * 5;
   }
 
   // Changes once per finished 5-minute period, so the screen knows the charts moved
@@ -156,8 +157,8 @@ class History {
 
   static constexpr uint32_t kMagic = 0x50414831;  // "PAH1"
   static void copy_(void *dst, const void *src, size_t n) {
-    auto *d = (uint8_t *) dst;
-    auto *s = (const uint8_t *) src;
+    auto *d = (uint8_t *)dst;
+    auto *s = (const uint8_t *)src;
     for (size_t i = 0; i < n; i++) d[i] = s[i];
   }
 
@@ -168,6 +169,7 @@ class History {
   uint32_t bucket_id_ = 0;
   float sum_[kMetrics] = {};
   int n_[kMetrics] = {};
+  int open_minutes_ = 0;
   uint32_t version_ = 0;
 };
 

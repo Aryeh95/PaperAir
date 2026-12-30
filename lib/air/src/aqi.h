@@ -12,7 +12,7 @@ struct AqiBreakpoint {
 };
 
 inline constexpr AqiBreakpoint kPm25Breakpoints[] = {
-    {0.0f, 9.0f, 0, 50},       {9.1f, 35.4f, 51, 100},    {35.5f, 55.4f, 101, 150},
+    {0.0f, 9.0f, 0, 50},       {9.1f, 35.4f, 51, 100},     {35.5f, 55.4f, 101, 150},
     {55.5f, 125.4f, 151, 200}, {125.5f, 225.4f, 201, 300}, {225.5f, 325.4f, 301, 500},
 };
 
@@ -22,7 +22,7 @@ inline int aqi_from_pm25(float c) {
   if (std::isnan(c)) return -1;
   c = std::floor(std::max(c, 0.0f) * 10.0f) / 10.0f;  // EPA truncates to 0.1 ug/m3
   for (const auto &b : kPm25Breakpoints) {
-    if (c <= b.c_hi) return (int) std::lround((b.i_hi - b.i_lo) / (b.c_hi - b.c_lo) * (c - b.c_lo) + b.i_lo);
+    if (c <= b.c_hi) return (int)std::lround((b.i_hi - b.i_lo) / (b.c_hi - b.c_lo) * (c - b.c_lo) + b.i_lo);
   }
   return 500;
 }
@@ -31,7 +31,7 @@ inline int aqi_from_pm25(float c) {
 inline float pm25_from_aqi(int aqi) {
   if (aqi < 0) return NAN;
   for (const auto &b : kPm25Breakpoints) {
-    if (aqi <= b.i_hi) return (float) (aqi - b.i_lo) / (b.i_hi - b.i_lo) * (b.c_hi - b.c_lo) + b.c_lo;
+    if (aqi <= b.i_hi) return (float)(aqi - b.i_lo) / (b.i_hi - b.i_lo) * (b.c_hi - b.c_lo) + b.c_lo;
   }
   return 325.4f;
 }
@@ -51,13 +51,20 @@ inline AqiCategory aqi_category(int aqi) {
 // Short everyday word for the category, as shown on screen
 inline const char *aqi_word(int aqi) {
   switch (aqi_category(aqi)) {
-    case AqiCategory::Good: return "clean";
-    case AqiCategory::Moderate: return "moderate";
-    case AqiCategory::Sensitive: return "hazy";
-    case AqiCategory::Unhealthy: return "smoky";
-    case AqiCategory::VeryUnhealthy: return "very smoky";
-    case AqiCategory::Hazardous: return "hazardous";
-    default: return "";
+    case AqiCategory::Good:
+      return "clean";
+    case AqiCategory::Moderate:
+      return "moderate";
+    case AqiCategory::Sensitive:
+      return "elevated";
+    case AqiCategory::Unhealthy:
+      return "unhealthy";
+    case AqiCategory::VeryUnhealthy:
+      return "very unhealthy";
+    case AqiCategory::Hazardous:
+      return "hazardous";
+    default:
+      return "";
   }
 }
 
