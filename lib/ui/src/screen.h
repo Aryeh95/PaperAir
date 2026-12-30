@@ -32,6 +32,8 @@ inline const char *page_name(Page p) {
 struct ScreenData {
   air::Targets targets;
   air::Night night;
+  int night_start = 22, night_end = 7;  // the hours and CO2 limit the night report was made with
+  float night_target = air::limits::kCo2Act;
   float previous_night = NAN;
   int sleep_start = 22, sleep_end = 7, footer = 0;
   air::Metric trends[3] = {air::Metric::CO2, air::Metric::PM25, air::Metric::HCHO};

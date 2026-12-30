@@ -143,6 +143,7 @@ void keep_connected() {
   }
 
   static bool was_connected = false;
+  static unsigned long connected_ms = 0;
   const bool connected = WiFi.status() == WL_CONNECTED;
   if (connected != was_connected) {
     Serial.println(connected ? "Wi-Fi connected, IP " + WiFi.localIP().toString() : String("Wi-Fi lost"));
@@ -150,6 +151,7 @@ void keep_connected() {
     if (!connected) {
       wifi_lost_ms = millis();
     } else {
+      connected_ms = millis();
       // Start name resolution only once the station has an address.
       configTzTime(settings.time_zone.c_str(), "pool.ntp.org", "time.google.com");
     }
@@ -183,9 +185,10 @@ void keep_connected() {
     }
   }
   const unsigned long wait = (outdoor.ok && !failed ? config::kOutdoorUpdateMs : 60UL * 1000UL);
-  // HTTPS certificate validation needs a real wall clock. Keep the rest
-  // of the monitor running normally while SNTP resolves its first server.
-  if (time(nullptr) > 1700000000 && !outdoor_busy() && (!outdoor_tried || elapsed(outdoor_try_ms, wait))) {
+  // Let the time server go first after joining. If the network blocks it, carry on after a minute:
+  // this build's TLS checks who signed a certificate but not its dates, so it works without a clock.
+  const bool clock_done = time(nullptr) > 1700000000 || elapsed(connected_ms, 60UL * 1000UL);
+  if (clock_done && !outdoor_busy() && (!outdoor_tried || elapsed(outdoor_try_ms, wait))) {
     outdoor_tried = true;
     outdoor_try_ms = millis();
     outdoor_start();

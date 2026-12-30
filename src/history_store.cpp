@@ -48,6 +48,14 @@ struct SavedNight {
 };
 SavedNight nights[2];
 
+// Changed sleep hours or CO2 limit: the last report can only be redone while the history still
+// covers that whole night. Until then keep the full report, shown with the hours and limit it used.
+bool keep_night(uint32_t now, int minute) {
+  const auto &n = nights[0];
+  if (!n.end || n.end > now || now - n.end >= 90000) return false;
+  return !air::night_in_history(minute, settings.sleep_start, settings.sleep_end);
+}
+
 void archive(const air::History &history, time_t now) {
   static uint32_t tick = 0;
   if (now / 300 == tick) return;
@@ -100,9 +108,11 @@ void archive(const air::History &history, time_t now) {
   if (nights[0].end == end && nights[0].start_hour == settings.sleep_start &&
       nights[0].end_hour == settings.sleep_end && nights[0].target == settings.targets.co2)
     return;
+  if (keep_night(now, minute)) return;
   auto report = air::overnight(history, minute, settings.sleep_start, settings.sleep_end, settings.targets.co2);
   if (!report.samples) return;
-  if (nights[0].end != end) nights[1] = nights[0];
+  // A new night, not the same one with other hours (or moved an hour by daylight saving)
+  if (end > nights[0].end && end - nights[0].end >= 43200) nights[1] = nights[0];
   nights[0] = {end, settings.sleep_start, settings.sleep_end, settings.targets.co2, report};
   File file = LittleFS.open("/nights.tmp", "w");
   bool ok = file && file.write((const uint8_t *)nights, sizeof nights) == sizeof nights;
@@ -113,15 +123,21 @@ void archive(const air::History &history, time_t now) {
 
 void night_report(ui::ScreenData &d, time_t now) {
   auto &n = nights[0];
-  if (n.end <= now && now - n.end < 90000 && n.start_hour == d.sleep_start && n.end_hour == d.sleep_end &&
-      n.target == d.targets.co2) {
+  const int minute = d.local_time.tm_hour * 60 + d.local_time.tm_min;
+  d.night_start = d.sleep_start;
+  d.night_end = d.sleep_end;
+  d.night_target = d.targets.co2;
+  const bool same = n.start_hour == d.sleep_start && n.end_hour == d.sleep_end && n.target == d.targets.co2;
+  if (n.end <= now && now - n.end < 90000 && (same || keep_night(now, minute))) {
     d.night = n.report;
+    d.night_start = n.start_hour;
+    d.night_end = n.end_hour;
+    d.night_target = n.target;
     if (n.end - nights[1].end >= 82800 && n.end - nights[1].end <= 90000 && nights[1].start_hour == n.start_hour &&
         nights[1].end_hour == n.end_hour)
       d.previous_night = nights[1].report.average();
   } else
-    d.night = air::overnight(*d.history, d.local_time.tm_hour * 60 + d.local_time.tm_min, d.sleep_start, d.sleep_end,
-                             d.targets.co2);
+    d.night = air::overnight(*d.history, minute, d.sleep_start, d.sleep_end, d.targets.co2);
 }
 
 int archive_slots(int interval) {

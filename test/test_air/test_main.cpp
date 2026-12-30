@@ -503,6 +503,10 @@ static void test_night() {
   TEST_ASSERT_EQUAL(540, n.over);
   TEST_ASSERT_EQUAL_FLOAT(1100, n.average());
   TEST_ASSERT_EQUAL(0, overnight(h, 420, 8, 10, 1000).samples);
+  TEST_ASSERT_TRUE(night_in_history(420, 22, 7));
+  TEST_ASSERT_TRUE(night_in_history(22 * 60, 22, 7));  // the next evening: all of it, only just
+  TEST_ASSERT_FALSE(night_in_history(22 * 60 + 5, 22, 7));
+  TEST_ASSERT_FALSE(night_in_history(120, 22, 7));
 }
 
 int main(int, char **) {

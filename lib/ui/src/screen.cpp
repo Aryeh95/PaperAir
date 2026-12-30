@@ -502,7 +502,9 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
   const Plot p = plot_of(d, h.metric);
   const int base = y + kHeroOff;
   if (h.number.empty()) {
-    text(c, sans_strong, "No readings yet", kMargin, base, 0);
+    bool had = false;  // it worked earlier: the plot below still shows what it read
+    for (int i = 0; i < d.history->size() && !had; i++) had = std::isfinite(d.history->at(h.metric, i));
+    text(c, sans_strong, had && a.mood == Mood::NoSensor ? "No current reading" : "No readings yet", kMargin, base, 0);
   } else {
     auto number_font =
         width(c, serif_hero, h.number) + width(c, sans_strong, p.unit) + 10 > kMainW ? serif_head : serif_hero;
@@ -652,7 +654,7 @@ void draw_morning(M5Canvas &c, const ScreenData &d) {
     t.tm_min = minute % 60;
     return clock_text(d, t);
   };
-  text(c, sans_body, hour(d.sleep_start * 60) + " to " + hour(d.sleep_end * 60), kRight, 92, 5,
+  text(c, sans_body, hour(d.night_start * 60) + " to " + hour(d.night_end * 60), kRight, 92, 5,
        textdatum_t::baseline_right);
   if (!d.time_valid || !n.samples) {
     text(c, sans_body, d.time_valid ? "Waiting for the first night of readings." : "Waiting for the clock to sync.",
@@ -670,7 +672,7 @@ void draw_morning(M5Canvas &c, const ScreenData &d) {
     y += 43;
   };
   row("Peak CO₂", air::with_commas(n.peak) + " ppm at " + hour(n.peak_minute));
-  row("Above " + air::with_commas(d.targets.co2) + " ppm",
+  row("Above " + air::with_commas(d.night_target) + " ppm",
       std::to_string(n.over / 60) + " h " + std::to_string(n.over % 60) + " min");
   row("Average PM2.5", n.pm_count ? fmt("%.1f µg/m³", n.pm / n.pm_count) : "--");
   row("Humidity", std::isfinite(n.low) ? fmt("%.0f", n.low) + fmt(" to %.0f%%", n.high) : "--");

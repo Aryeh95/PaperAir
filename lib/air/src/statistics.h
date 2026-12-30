@@ -57,6 +57,11 @@ struct Night {
   }
 };
 
+// Whether the 24-hour history still reaches back to the start of the last night
+inline bool night_in_history(int minute, int start, int end) {
+  return (minute - end * 60 + 1440) % 1440 + ((end - start + 24) % 24) * 60 <= 1440;
+}
+
 // Completed 5-minute bins only. Keep the most recently ended night through the next evening.
 inline Night overnight(const History &h, int minute, int start, int end, float target) {
   Night report;

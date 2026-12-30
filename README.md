@@ -22,16 +22,7 @@ These pictures come from the EE05 optical desktop simulator (`preview/ee05_sim/s
 runs the same 800×480 drawing code and five grey levels as the device and models the
 4.26" panel's measured reflectances (`measured_426_custom.json`).
 
-## 2.4.1 startup fix
-
-The EE05 waits for a Wi-Fi address before starting clock sync and for a valid clock before
-automatic outdoor HTTPS requests. The firmware locks the network stack during DNS cache
-clears, including callbacks for pending time server lookups. A failed filesystem mount no
-longer triggers formatting unless the entire data partition is blank. If the storage can't be read,
-the device card on the web page says so and offers **Format storage**. It tries to read the storage
-again first and erases the saved history and archives only if that fails. Settings are kept.
-
-## What changed in 2.4
+## Pages and display settings
 
 Press **PAGE** for 24-hour trends, last night's report and a side-by-side PM2.5 comparison.
 **Settings → Display** has a layout preview, independent trend charts and three footer options.
@@ -47,11 +38,15 @@ Changing a preset updates the form. Review those values and save to apply them.
 The presets are display and alert preferences. They leave the urgent thresholds unchanged.
 The overnight report uses available five-minute samples and shows coverage. A previous-night comparison
 appears after two consecutive reports for the same sleep schedule. The clock must be synced.
+If you change the sleep hours or CO₂ limit once that night has left the 24-hour history, the report keeps
+the old ones until the next morning.
 
 A solid bar marks an action and an inverted headline marks an urgent alert. The dotted area of each large
 plot marks sleep hours. The small number after a slash is the action level. Arrows indicate a meaningful
 change over 15–30 minutes of continuous readings. A rapid CO₂ drop is a sign of clearing air.
 When several readings need attention the headline prioritizes one and the detail lists the others.
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## What it tells you
 
@@ -259,6 +254,10 @@ seconds (hold it again, or wait 15 minutes, to close it). Initial and manual set
 
 The 24-hour history is saved to flash every 5 minutes and comes back after a restart or a power
 cut, with a gap for the time it was off.
+
+If the storage can't be read, the device card on the web page says so and offers **Format storage**.
+It tries to read the storage again first and erases the saved history and archives only if that fails.
+Settings are kept.
 
 ### If the SEN66 stops answering
 
