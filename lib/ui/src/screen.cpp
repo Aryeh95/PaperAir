@@ -576,22 +576,24 @@ void draw_main(M5Canvas &c, const ScreenData &d) {
     for (size_t i = 0; i < parts.size(); i++) {
       const Part &p = parts[i];
       if (i) {
-        if (draw) c.fillRect(x + gap, kRestY - 15, 2, 18, grey(5));
+        if (draw) c.fillRect(x + gap, kRestY - 16, 2, 19, grey(4));
         x += 2 * gap + 2;
       }
       put(quiet, p.label, 5);
       if (!p.value.empty()) x += 7;
-      put(bold, p.value, 2);
+      put(bold, p.value, 0);
       if (!p.unit.empty()) x += p.unit == "%" || p.unit[0] == '\xC2' ? 2 : 5;  // "%" and "°F" sit close
-      put(quiet, p.unit, 5);
+      put(quiet, p.unit, 3);
     }
     return x - kMargin;
   };
   const int room = kRight - kMargin;
-  const bool fits = footer(sans_note, sans_strong, 16, false) <= room;
-  const int used = fits ? footer(sans_note, sans_strong, 16, true) : footer(sans_small, sans_note, 10, true);
+  // Tighten spacing before reducing the type size on crowded footers.
+  const int gap = footer(sans_note, sans_strong, 20, false) <= room ? 20 : 10;
+  const bool fits = gap == 20 || footer(sans_note, sans_strong, gap, false) <= room;
+  const int used = fits ? footer(sans_note, sans_strong, gap, true) : footer(sans_small, sans_note, gap, true);
   if (d.footer != 2 && used + 16 + width(c, sans_small, span) <= room)
-    text(c, sans_small, span, kRight, kRestY, 6, textdatum_t::baseline_right);
+    text(c, sans_small, span, kRight, kRestY, 5, textdatum_t::baseline_right);
 }
 
 void trend_block(M5Canvas &c, const ScreenData &d, int y, const char *title, const char *unit, Metric m, float lo,

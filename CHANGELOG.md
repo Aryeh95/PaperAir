@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.5
+
+- Darker bold readings and more space around the vertical dividers make the footer easier to scan.
+
 ## 2.4.4
 
 - The web page's Outside card no longer says PM2.5 twice.

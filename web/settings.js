@@ -116,8 +116,8 @@ function previewLayout() {
   c.fillStyle = "#d6dcd8";
   c.fillRect(0, 0, 800, 480);
 
-  function text(s, x, y, font = "18px sans-serif") {
-    c.fillStyle = "#252b2b";
+  function text(s, x, y, font = "18px sans-serif", color = "#252b2b") {
+    c.fillStyle = color;
     c.font = font;
     c.fillText(s, x, y)
   }
@@ -149,11 +149,13 @@ function previewLayout() {
   let x = 26;
   parts.forEach(([label, value, unit], i) => {
     if (i) {
-      c.fillRect(x + 16, 446, 2, 20);
-      x += 34
+      c.fillStyle = "#444";
+      c.fillRect(x + 20, 446, 2, 19);
+      x += 42
     }
-    for (const [s, font] of [[label + " ", "18px sans-serif"], [value, "bold 20px sans-serif"], [unit, "18px sans-serif"]]) {
-      text(s, x, 462, font);
+    for (const [s, font, color] of [[label + " ", "18px sans-serif", "#555"],
+      [value, "bold 20px sans-serif", "#000"], [unit, "18px sans-serif", "#333"]]) {
+      text(s, x, 462, font, color);
       x += c.measureText(s).width
     }
   });
